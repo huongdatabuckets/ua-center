@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { createDatabucketsClient } from "./client";
+import { createDatabucketsClient, readStepRows } from "./client";
 import type { DatabucketsQueryModel } from "./bind-variables";
 import { createMcpSession, type McpSession } from "./mcp-session";
 
@@ -95,4 +95,24 @@ describe("createDatabucketsClient.runQuery", () => {
     });
     await expect(client().runQuery(QUERY, { title: "x" })).rejects.toThrow(/returned no table/);
   });
+});
+
+describe("step rows of an empty result", () => {
+  test("an empty result also reads the metadata's step counts", async () => {
+    const callTool = vi.fn<McpSession["callTool"]>(async (name, args) => {
+      if (name === "run_query") return { result_id: "r" };
+      if (args.section === "metadata") return { metadata: { steps: [["Step", "Results", "ResultFile"], ["Step 0", 3, ""], ["Step 1", 0, ""]] } };
+      return { columns: [], rows: [], next_offset: null, total_rows: 0 };
+    });
+    vi.mocked(createMcpSession).mockResolvedValue({ callTool });
+
+    expect(await client().runQuery(QUERY, { title: "x" })).toMatchObject({ columns: [], stepRows: [3, 0] });
+  });
+
+  test.each([[null], [{ metadata: {} }], [{ metadata: { steps: [["Step"], ["Step 0", 1]] } }], [{ metadata: { steps: [["Step", "Results"], ["Step 0", "x"]] } }]])(
+    "unreadable metadata %j gives no step rows",
+    (payload) => {
+      expect(readStepRows(payload)).toBeUndefined();
+    },
+  );
 });

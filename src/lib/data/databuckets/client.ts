@@ -26,6 +26,8 @@ export interface RunResult extends ResultTable {
   readonly truncated: boolean;
   /** Rows the query produced (may be more than `rows` when truncated). */
   readonly totalRows: number;
+  /** Rows of each step, read only when the result has no columns at all (to see which step came out empty). */
+  readonly stepRows?: readonly number[];
 }
 
 export interface RunOptions {
@@ -70,6 +72,16 @@ function readPage(payload: unknown): Page {
 
 const sameColumns = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((column, i) => column === b[i]);
 
+/** Row count of each step from fetch_results metadata: steps = [["Step", "Results", …], ["Step 0", n, …], …]. */
+export function readStepRows(payload: unknown): number[] | undefined {
+  const steps = isObject(payload) && isObject(payload.metadata) ? payload.metadata.steps : undefined;
+  if (!Array.isArray(steps) || !Array.isArray(steps[0])) return undefined;
+  const at = (steps[0] as unknown[]).indexOf("Results");
+  if (at < 0) return undefined;
+  const counts = steps.slice(1).map((row) => (Array.isArray(row) ? Number(row[at]) : Number.NaN));
+  return counts.every(Number.isFinite) ? counts : undefined;
+}
+
 /** Reads every kept row, following next_offset (pages are as long as the server makes them). */
 async function readAllPages(fetchPage: (offset: number) => Promise<Page>): Promise<RunResult> {
   const first = await fetchPage(0);
@@ -98,9 +110,12 @@ export function createDatabucketsClient({ url, token, fetchFn, sleep }: Databuck
       const resultId = isObject(run) ? run.result_id : undefined;
       if (typeof resultId !== "string" || resultId === "") throw new DataLoadError("UPSTREAM", "Databuckets MCP run_query returned no result_id");
 
-      return readAllPages(async (offset) =>
+      const result = await readAllPages(async (offset) =>
         readPage(await session.callTool("fetch_results", { result_id: resultId, section: "data", offset, limit: PAGE_SIZE })),
       );
+      if (result.columns.length > 0) return result;
+      const stepRows = readStepRows(await session.callTool("fetch_results", { result_id: resultId, section: "metadata" }));
+      return stepRows ? { ...result, stepRows } : result;
     },
   };
 }

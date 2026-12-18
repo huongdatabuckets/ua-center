@@ -144,8 +144,51 @@ describe("DatabucketsSource with results over the row cap", () => {
 
   test("one day over the cap is an error, not a silent cut", async () => {
     const { client, source } = cappedSetup();
-    vi.mocked(client.runQuery).mockImplementation(async () => ({ columns: [], rows: [], truncated: true, totalRows: 5000 }));
+    vi.mocked(client.runQuery).mockImplementation(async () => ({ columns: ["network"], rows: [["unity"]], truncated: true, totalRows: 5000 }));
 
     await expect(source.load("slicemaster", { from: 20261217, to: 20261217 })).rejects.toThrow(/one day \(20261217\) has 5000 rows/);
+  });
+});
+
+describe("DatabucketsSource when a key step comes out empty", () => {
+  test("reruns once without the empty step's keys and returns the rows", async () => {
+    const good = toTable(CSV);
+    const runQuery = vi
+      .fn<DatabucketsClient["runQuery"]>()
+      .mockResolvedValueOnce({ columns: [], rows: [], truncated: false, totalRows: 0, stepRows: Array.from({ length: 30 }, (_, i) => (i === 23 ? 0 : 1)) })
+      .mockResolvedValueOnce(good);
+    const loadQuery = vi.fn(async () => (await import("../../../../queries/slicemaster.json")).default.query as DatabucketsQueryModel);
+    const source = new DatabucketsSource([GAME], { runQuery }, loadQuery);
+
+    const rows = await source.load("slicemaster", { from: 20261213, to: 20261217 });
+
+    expect(rows.length).toBe(good.rows.length);
+    expect(runQuery).toHaveBeenCalledTimes(2);
+    const retried = runQuery.mock.calls[1]![0] as unknown as { steps: { select_items: { alias?: string }[] }[] };
+    expect(retried.steps[25]!.select_items.map((i) => i.alias)).not.toContain("k5");
+  });
+
+  test("an empty table with no empty key step splits the range; days still empty have no rows", async () => {
+    const runQuery = vi.fn<DatabucketsClient["runQuery"]>(async () => ({ columns: [], rows: [], truncated: false, totalRows: 0, stepRows: [1, 1] }));
+    const source = new DatabucketsSource([GAME], { runQuery }, vi.fn(async () => INSIGHT_81523_LIKE.query as DatabucketsQueryModel));
+
+    expect(await source.load("slicemaster", { from: 20261216, to: 20261217 })).toEqual([]);
+    expect(runQuery).toHaveBeenCalledTimes(3);
+  });
+
+  test("a range whose key list is too long (empty table) is split until each part returns rows", async () => {
+    const good = toTable(CSV);
+    const dateAt = good.columns.indexOf("date");
+    const runQuery = vi.fn<DatabucketsClient["runQuery"]>(async (query) => {
+      const [from, to] = (query.variable_values as Record<string, { number_values?: number[] }>)["Install Range"]!.number_values as [number, number];
+      if (to - from >= 2) return { columns: [], rows: [], truncated: false, totalRows: 0, stepRows: [1, 1] };
+      const rows = good.rows.filter((row) => Number(row[dateAt]) >= from && Number(row[dateAt]) <= to);
+      return { columns: good.columns, rows, truncated: false, totalRows: rows.length };
+    });
+    const source = new DatabucketsSource([GAME], { runQuery }, vi.fn(async () => INSIGHT_81523_LIKE.query as DatabucketsQueryModel));
+
+    const rows = await source.load("slicemaster", { from: 20261213, to: 20261217 });
+
+    expect(rows).toHaveLength(good.rows.length);
   });
 });
