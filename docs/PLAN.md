@@ -18,6 +18,18 @@ Xong bước nào: `npm test && npm run build && npm run lint && npx tsc --noEmi
 - `tests/fixtures/`: CSV mẫu tự tạo, **chỉ dùng trong test**; bộ sinh 20.000 dòng.
 - Spike `src/app/_spike/grid` (xoá cuối bước 6): nhóm 4 cấp với `leafGroup` không mở được, `getGroupRowAgg`, `groupAggFiltering`, `postSortRows` giữ ngày mới nhất trên cùng, Total ghim dưới, export theo cấp đang mở.
 
+### Kết quả spike (18/12/2026, `e2e/grid-spike.spec.ts` 9/9 pass trên 22.800 dòng mẫu)
+Đã chạy được trên AG Grid 37, bước 6 làm theo:
+- Số gộp: `getGroupRowAgg` cộng accumulator của con (`aggData.__acc`); `grandTotalRow: "pinnedBottom"` dùng cùng hàm, Total khớp tổng.
+- **Cột chỉ số phải có `aggFunc`** (tên riêng `"metric"`, `allowedAggFuncs: ["metric"]`), nếu không `groupAggFiltering` không lọc dòng nhóm (lọc ra 0 dòng). Số vẫn do `getGroupRowAgg` tính.
+- `valueGetter` phải trả `aggData[key]` cho dòng nhóm (để sắp xếp và lọc đọc được số gộp).
+- Cấp thấp nhất: renderer riêng cho cột nhóm, ẩn mũi tên khi `node.leafGroup`; dòng lá không bao giờ hiện.
+- `postSortRows` (sửa mảng tại chỗ, theo API của AG Grid) giữ ngày mới nhất trên cùng; nhận cấp Date bằng `node.field === "date"`.
+- "Expand all visible groups" = mở thêm **một cấp** cho các nhóm đang hiện trên trang (khớp ảnh `08`): đặt `node.expanded = true` rồi gọi `api.onGroupExpandedOrCollapsed()` một lần.
+- Export: dòng nhóm (cả Total) đi qua `processRowGroupCallback`, không qua `processCellCallback`; bỏ dòng lá và dòng có cha đang đóng bằng `shouldRowBeSkipped`.
+- DOM v37 khác bản cũ: mỗi `.ag-row` chứa cả ô ghim trái; dòng thường trong `.ag-grid-scrolling-rows`, Total trong `.ag-grid-pinned-bottom-rows`. Selector test/CSS theo cấu trúc này.
+- Việc cho bước 6: side bar mặc định có "Pivot Mode" và ô "Values" (`metric(Cost)`), Cost Center không có, nên tắt (`suppressPivotMode`, `suppressValues`) và đưa Row Groups lên trên. Chưa có license thì AG Grid ghi lỗi console, Next dev overlay đếm thành "Issues" (bình thường khi chạy thử).
+
 ## Bước 2. Data layer `src/lib/data/` + khung Phase 2
 | File | Việc |
 |---|---|
