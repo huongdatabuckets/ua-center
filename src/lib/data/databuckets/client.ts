@@ -21,6 +21,13 @@ export interface ResultTable {
   readonly rows: readonly (readonly unknown[])[];
 }
 
+/** A run's rows; `truncated` when Databuckets kept fewer rows than the query produced (the caller splits the range). */
+export interface RunResult extends ResultTable {
+  readonly truncated: boolean;
+  /** Rows the query produced (may be more than `rows` when truncated). */
+  readonly totalRows: number;
+}
+
 export interface RunOptions {
   readonly orgId?: number;
   /** Catalog title on Databuckets, so runs from the app can be found with search_results. */
@@ -28,24 +35,23 @@ export interface RunOptions {
 }
 
 export interface DatabucketsClient {
-  runQuery(query: DatabucketsQueryModel, options: RunOptions): Promise<ResultTable>;
+  runQuery(query: DatabucketsQueryModel, options: RunOptions): Promise<RunResult>;
 }
 
-/** fetch_results returns at most this many rows per call. */
+/** Rows asked for per fetch_results call. The server may send fewer (wide tables come about 65 at a time). */
 const PAGE_SIZE = 200;
-/** Pages read at the same time once the total row count is known. */
-const PAGE_CONCURRENCY = 4;
-/** A leaf table this large means the query is wrong (or the range far too long): stop rather than page forever. */
-const MAX_ROWS = 200_000;
+/** Guards against a server that never ends the paging. */
+const MAX_PAGES = 1_000;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 interface Page extends ResultTable {
   readonly total: number | null;
+  readonly available: number | null;
   readonly nextOffset: number | null;
 }
 
-type FetchPage = (offset: number) => Promise<Page>;
+const readCount = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 function readPage(payload: unknown): Page {
   if (!isObject(payload) || !Array.isArray(payload.columns) || !Array.isArray(payload.rows)) {
@@ -56,56 +62,31 @@ function readPage(payload: unknown): Page {
   return {
     columns: payload.columns.map(String),
     rows,
-    total: typeof payload.total_rows === "number" ? payload.total_rows : null,
-    nextOffset: typeof payload.next_offset === "number" ? payload.next_offset : null,
+    total: readCount(payload.total_rows),
+    available: readCount(payload.rows_available),
+    nextOffset: readCount(payload.next_offset),
   };
 }
 
 const sameColumns = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((column, i) => column === b[i]);
 
-/** Runs async tasks with at most `limit` in flight; results keep the order of `tasks`. */
-async function inBatches<T>(tasks: readonly (() => Promise<T>)[], limit: number): Promise<T[]> {
-  const results: T[] = [];
-  for (let start = 0; start < tasks.length; start += limit) {
-    results.push(...(await Promise.all(tasks.slice(start, start + limit).map((task) => task()))));
-  }
-  return results;
-}
-
-async function parallelPages(total: number, fetchPage: FetchPage): Promise<Page[]> {
-  if (total > MAX_ROWS) throw new DataLoadError("UPSTREAM", `the query returned ${total} rows, more than ${MAX_ROWS}; shorten the date range`);
-  const offsets: number[] = [];
-  for (let offset = PAGE_SIZE; offset < total; offset += PAGE_SIZE) offsets.push(offset);
-  return inBatches(offsets.map((offset) => () => fetchPage(offset)), PAGE_CONCURRENCY);
-}
-
-/** Without a total row count, follows next_offset one page at a time. */
-async function followPages(first: Page, fetchPage: FetchPage): Promise<Page[]> {
-  const pages: Page[] = [];
-  let read = first.rows.length;
+/** Reads every kept row, following next_offset (pages are as long as the server makes them). */
+async function readAllPages(fetchPage: (offset: number) => Promise<Page>): Promise<RunResult> {
+  const first = await fetchPage(0);
+  const rows = [...first.rows];
   let next = first.nextOffset;
-  while (next !== null) {
-    if (next < read || read > MAX_ROWS) throw new DataLoadError("UPSTREAM", "Databuckets MCP paging did not move forward");
+  for (let pages = 1; next !== null; pages += 1) {
+    if (next !== rows.length || pages > MAX_PAGES) throw new DataLoadError("UPSTREAM", "Databuckets MCP paging did not line up");
     const page = await fetchPage(next);
+    if (!sameColumns(page.columns, first.columns)) throw new DataLoadError("UPSTREAM", "Databuckets MCP pages disagree on the columns");
     if (page.rows.length === 0) break;
-    pages.push(page);
-    read += page.rows.length;
+    rows.push(...page.rows);
     next = page.nextOffset;
   }
-  return pages;
-}
-
-function joinPages(pages: readonly Page[]): ResultTable {
-  const [first] = pages;
-  if (!first) throw new DataLoadError("UPSTREAM", "Databuckets MCP returned no page");
-  if (pages.some((page) => !sameColumns(page.columns, first.columns))) {
-    throw new DataLoadError("UPSTREAM", "Databuckets MCP pages disagree on the columns");
-  }
-  const rows = pages.flatMap((page) => page.rows);
-  if (first.total !== null && rows.length !== first.total) {
-    throw new DataLoadError("UPSTREAM", `Databuckets MCP returned ${rows.length} of ${first.total} rows`);
-  }
-  return { columns: first.columns, rows };
+  const kept = first.available ?? first.total ?? rows.length;
+  if (rows.length < kept) throw new DataLoadError("UPSTREAM", `Databuckets MCP returned ${rows.length} of ${kept} rows`);
+  const totalRows = Math.max(first.total ?? rows.length, rows.length);
+  return { columns: first.columns, rows, truncated: totalRows > rows.length, totalRows };
 }
 
 export function createDatabucketsClient({ url, token, fetchFn, sleep }: DatabucketsClientOptions): DatabucketsClient {
@@ -117,11 +98,9 @@ export function createDatabucketsClient({ url, token, fetchFn, sleep }: Databuck
       const resultId = isObject(run) ? run.result_id : undefined;
       if (typeof resultId !== "string" || resultId === "") throw new DataLoadError("UPSTREAM", "Databuckets MCP run_query returned no result_id");
 
-      const fetchPage: FetchPage = async (offset) =>
-        readPage(await session.callTool("fetch_results", { result_id: resultId, section: "data", offset, limit: PAGE_SIZE }));
-      const first = await fetchPage(0);
-      const rest = first.total === null ? await followPages(first, fetchPage) : await parallelPages(first.total, fetchPage);
-      return joinPages([first, ...rest]);
+      return readAllPages(async (offset) =>
+        readPage(await session.callTool("fetch_results", { result_id: resultId, section: "data", offset, limit: PAGE_SIZE })),
+      );
     },
   };
 }

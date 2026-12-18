@@ -5,7 +5,7 @@ import { makeSyntheticLeaves, toCsv } from "../../../../tests/fixtures/synthetic
 import type { GameInfo } from "../types";
 import type { DatabucketsQueryModel } from "./bind-variables";
 import type { DatabucketsClient } from "./client";
-import { DatabucketsSource, extractQueryModel } from "./databuckets-source";
+import { DatabucketsSource, extractQueryModel, splitRange } from "./databuckets-source";
 
 const GAME: GameInfo = {
   id: "slicemaster",
@@ -34,7 +34,7 @@ const CSV = toCsv(
 /** The CSV as the { columns, rows } table fetch_results returns. */
 function toTable(csv: string) {
   const [columns = [], ...rows] = Papa.parse<string[]>(csv.trim()).data;
-  return { columns, rows };
+  return { columns, rows, truncated: false, totalRows: rows.length };
 }
 
 function setup(csv = CSV) {
@@ -97,5 +97,55 @@ describe("DatabucketsSource", () => {
     await expect(source.load("slicemaster", { from: 20261217, to: 20261129 })).rejects.toMatchObject({ code: "INVALID_PARAMS" });
     await expect(source.load("other", { from: 20261129, to: 20261217 })).rejects.toMatchObject({ code: "GAME_NOT_FOUND" });
     expect(client.runQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("splitRange", () => {
+  test("cuts a range into consecutive parts across month ends", () => {
+    expect(splitRange({ from: 20261129, to: 20261205 }, 3)).toEqual([
+      { from: 20261129, to: 20261201 },
+      { from: 20261202, to: 20261204 },
+      { from: 20261205, to: 20261205 },
+    ]);
+  });
+});
+
+describe("DatabucketsSource with results over the row cap", () => {
+  const KEPT = 4;
+  const installRange = (query: DatabucketsQueryModel) =>
+    (query.variable_values as Record<string, { number_values?: number[] }>)["Install Range"]!.number_values as [number, number];
+
+  /** A client that keeps at most KEPT rows per result, like Databuckets does. */
+  function cappedSetup() {
+    const table = toTable(CSV);
+    const dateAt = table.columns.indexOf("date");
+    const client: DatabucketsClient = {
+      runQuery: vi.fn(async (query: DatabucketsQueryModel) => {
+        const [from, to] = installRange(query);
+        const rows = table.rows.filter((row) => Number(row[dateAt]) >= from && Number(row[dateAt]) <= to);
+        return { columns: table.columns, rows: rows.slice(0, KEPT), truncated: rows.length > KEPT, totalRows: rows.length };
+      }),
+    };
+    const loadQuery = vi.fn(async () => INSIGHT_81523_LIKE.query as DatabucketsQueryModel);
+    return { client, source: new DatabucketsSource([GAME], client, loadQuery) };
+  }
+
+  test("splits the range by date until every part fits, and returns every row once", async () => {
+    const { client, source } = cappedSetup();
+
+    const rows = await source.load("slicemaster", { from: 20261213, to: 20261217 });
+
+    expect(rows).toHaveLength(10);
+    expect(new Set(rows.map((r) => `${r.network}:${r.date}`)).size).toBe(10);
+    const ranges = vi.mocked(client.runQuery).mock.calls.map(([query]) => installRange(query));
+    expect(ranges[0]).toEqual([20261213, 20261217]);
+    expect(ranges.length).toBeGreaterThan(1);
+  });
+
+  test("one day over the cap is an error, not a silent cut", async () => {
+    const { client, source } = cappedSetup();
+    vi.mocked(client.runQuery).mockImplementation(async () => ({ columns: [], rows: [], truncated: true, totalRows: 5000 }));
+
+    await expect(source.load("slicemaster", { from: 20261217, to: 20261217 })).rejects.toThrow(/one day \(20261217\) has 5000 rows/);
   });
 });
