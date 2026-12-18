@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatMetric } from "./format";
+import { formatAxisValue, formatMetric } from "./format";
 
 describe("formatMetric (reference/COSTCENTER-UI.md 'Định dạng số')", () => {
   test.each([
@@ -40,5 +40,19 @@ describe("formatMetric (reference/COSTCENTER-UI.md 'Định dạng số')", () =
     expect(formatMetric(null, "usd")).toBe("");
     expect(formatMetric(Number.NaN, "pct")).toBe("");
     expect(formatMetric(Number.POSITIVE_INFINITY, "int")).toBe("");
+  });
+});
+
+describe("formatAxisValue", () => {
+  test.each([
+    [1000, "usd", "1K"],
+    [1250, "usd", "1.3K"],
+    [2_400_000, "int", "2.4M"],
+    [601.3333, "usd", "601.333"],
+    [12.5, "int", "13"],
+    [45.678, "pct", "45.678%"],
+    [0, "d2", "0"],
+  ] as const)("%s as %s → %s (short, no currency, like the reference chart)", (value, format, expected) => {
+    expect(formatAxisValue(value, format)).toBe(expected);
   });
 });

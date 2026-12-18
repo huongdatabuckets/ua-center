@@ -5,7 +5,8 @@
 import { Spin } from "antd";
 import dynamic from "next/dynamic";
 
-export type { ReportGridProps } from "./ReportGrid";
+export type { ReportGridHandle, ReportGridProps } from "./ReportGrid";
+export { exportFileName } from "./export";
 
 export const ReportGrid = dynamic(() => import("./ReportGrid"), {
   ssr: false,

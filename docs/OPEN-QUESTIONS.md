@@ -26,3 +26,4 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | 20 | Link chia sẻ khi dữ liệu nạp bằng "Load CSV" (chỉ trong phiên) | Người mở link chỉ thấy số nếu có cùng CSV trong `data/`; Phase 2 hết vấn đề khi đọc Databuckets live | User |
 | 21 | Ảnh `02` nhóm Date › Network › Campaign › Country mà View vẫn sáng "Default". Khi Row Groups được đổi tay, View của Cost Center giữ mục cũ hay bỏ chọn? | Bỏ chọn (không mục nào sáng), URL ghi `groupBy=…`; bấm Default / Country thì về nhóm có sẵn | So ảnh |
 | 22 | Cách tô ô ở dark mode (ảnh `17`): màu thanh và cách pha heatmap với nền tối | Thanh `#1f3a56`; heatmap pha với nền của theme. Chỉnh khi có ảnh rõ hơn | So ảnh |
+| 23 | Cột nhóm trong file Export CSV của Cost Center ghi gì (chỉ tên cấp đó, hay đường dẫn từ cấp trên)? Chưa có file mẫu | Đường dẫn "applovin -> AL_US -> 2026-12-17" (kiểu mặc định của AG Grid), giá trị thô của chiều (mã network, mã nước, ngày `yyyy-mm-dd`) | User |

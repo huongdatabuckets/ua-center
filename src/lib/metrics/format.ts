@@ -28,3 +28,14 @@ export function formatMetric(value: number | null, format: MetricFormat): string
       return twoDecimals.format(value);
   }
 }
+
+const AXIS_COMPACT_FROM = 1000;
+const axisCompact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const axisSmall = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+
+/** Mini chart axis labels: short and without currency ("1K", "601.333"), as in reference/screenshots/10. */
+export function formatAxisValue(value: number, format: MetricFormat): string {
+  const formatter = Math.abs(value) >= AXIS_COMPACT_FROM ? axisCompact : format === "int" ? whole : axisSmall;
+  const text = formatter.format(value);
+  return format === "pct" ? `${text}%` : text;
+}

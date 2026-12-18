@@ -10,7 +10,9 @@ import { cellPaint, type PaintColors } from "@/lib/metrics/color";
 import { metricValue } from "@/lib/metrics/derive";
 import { formatMetric } from "@/lib/metrics/format";
 import { GROUP_SORT_ID, type SortItem } from "@/lib/url-state/codec";
+import { isTotalNode } from "./export";
 import { metricColumnOrder, siblingMaxOf, type GroupAgg } from "./grid-model";
+import { MetricCell } from "./MetricCell";
 import { MetricHeader } from "./headers";
 
 /** AG Grid only filters group rows (groupAggFiltering) on columns with an aggFunc; the numbers come from getGroupRowAgg. */
@@ -33,8 +35,7 @@ export const MAIN_MENU_ITEMS: DefaultMenuItem[] = [
   "columnChooser",
 ];
 
-export const isTotalRow = (node: IRowNode | null | undefined): boolean =>
-  Boolean(node && (node.rowPinned === "bottom" || node.footer || node.level < 0));
+export const isTotalRow = (node: IRowNode | null | undefined): boolean => Boolean(node && isTotalNode(node));
 
 export function nodeValue(node: IRowNode<LeafRow>, metric: MetricDef, ctx: MetricContext): number | null {
   if (node.group || isTotalRow(node)) return (node.aggData as GroupAgg | undefined)?.[metric.id] ?? null;
@@ -64,6 +65,8 @@ function metricColumn(metric: MetricDef, hide: boolean, sort: readonly SortItem[
     filter: "agNumberColumnFilter",
     valueGetter: ({ node }) => (node ? nodeValue(node, metric, ctx) : null),
     valueFormatter: ({ value }) => formatMetric(typeof value === "number" ? value : null, metric.format),
+    cellRenderer: MetricCell,
+    cellRendererParams: { metric },
     cellStyle: ({ node, value }) => {
       if (isTotalRow(node) || metric.paint.kind === "none") return NO_PAINT;
       const siblings = node.parent?.childrenAfterFilter ?? [];

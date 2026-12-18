@@ -4,6 +4,7 @@ import {
   ClientSideRowModelModule,
   ColumnApiModule,
   ColumnAutoSizeModule,
+  CsvExportModule,
   ModuleRegistry,
   NumberFilterModule,
   PaginationModule,
@@ -45,6 +46,7 @@ const MODULES: Module[] = [
   ColumnApiModule,
   RowApiModule,
   ScrollApiModule,
+  CsvExportModule,
 ];
 
 /**

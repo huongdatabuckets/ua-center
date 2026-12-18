@@ -13,7 +13,14 @@ export function AppShell({ game, orgName, children }: { game?: GameInfo; orgName
   return (
     <Layout hasSider style={{ minHeight: "100vh" }}>
       <AppSider game={game} orgName={orgName} collapsed={collapsed} />
-      <Layout style={{ marginInlineStart: collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH, transition: "margin 0.2s" }}>
+      {/* --ua-side-panel-width: set by a right-hand panel (AI Chat) so the page narrows instead of being covered. */}
+      <Layout
+        style={{
+          marginInlineStart: collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH,
+          marginInlineEnd: "var(--ua-side-panel-width, 0px)",
+          transition: "margin 0.2s",
+        }}
+      >
         <AppHeader collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
         <Layout.Content className={styles.content}>{children}</Layout.Content>
         <Layout.Footer className={styles.footer}>

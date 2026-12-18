@@ -113,6 +113,14 @@ ag-setup, theme, column-defs, group-agg, cells (GroupCell, NetworkIcon, MetricCe
 ## Bước 7. Mini chart, Full screen, Export CSV, Refresh, AI drawer giả
 MiniChartPopover, export.ts, FullscreenFrame, AiDrawer. So ảnh `10`, `13`, `15`.
 
+### Kết quả bước 7
+- Mini chart (`MetricCell` + `MiniChart`): ô chỉ số ở dòng nhóm trên cấp Date có icon biểu đồ xanh; bấm mở popover tên chỉ số + đường `#2196f3` có chấm mỗi ngày trong Date Range. Số mỗi ngày tính bằng `dailySeries` trên đúng các dòng lá của ô (luật độ chín giữ nguyên). Trục Y ghi gọn không ký hiệu tiền ("1K", "601.333") như ảnh `10` (`formatAxisValue`). ECharts chỉ nạp phần line chart, tải khi mở popover lần đầu. Dòng Date và Total không có icon.
+- Export CSV (`report-grid/export.ts`): các cột đang hiện theo thứ tự, dòng đã lọc / sắp, chỉ các nhóm đang mở (không có dòng lá), dòng Total, số thô chưa định dạng. Cột nhóm ghi đường dẫn từ cấp trên ("applovin -> AL_US -> 2026-12-17") để mỗi dòng tự đứng được trong bảng tính (OPEN-QUESTIONS #23). Tên file `<game>_campaign_<from>_<to>.csv`.
+- Full screen (`ReportPanel`): chỉ đổi class của khung bọc nên bảng không tạo lại; giữ nhóm đang mở, cuộn, sắp xếp. Phủ cả cửa sổ (che sider, form), toolbar trên, Total + phân trang dưới; icon đổi thành "Zoom out"; Esc hoặc bấm lại để thoát.
+- AI Chat (`AiDrawer`): panel phải 380px, tiêu đề "✦ AI Chat" + chọn ngôn ngữ (khoá), ô nhập "Ask me anything about your data" khoá, dòng "coming soon". Trang co lại nhường chỗ (biến CSS `--ua-side-panel-width` trên khung app) thay vì bị che, như ảnh `15`.
+- Refresh đã chạy từ bước 5.
+- Ảnh 1920×1080 ở `artifacts/step7/`: `10-mini-chart`, `13-full-screen`, `15-ai-chat`.
+
 ## Bước 8. Kiểm tra
 Playwright smoke + visual (`artifacts/compare/` + trang HTML so cạnh nhau), đo 20.000 dòng < 1 giây, rà soát (code, TypeScript, bảo mật), coverage `lib/` ≥ 80%, chạy lại golden test trên CSV thật.
 

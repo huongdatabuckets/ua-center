@@ -42,3 +42,24 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Full screen (reference/screenshots/13): the toolbar, table and pagination cover the window, sider included. */
+.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 16px;
+}
+
+.fullscreenBody {
+  flex: 1;
+  min-height: 0;
+}
+
+.aiInput {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

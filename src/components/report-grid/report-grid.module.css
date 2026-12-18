@@ -119,3 +119,33 @@
   color: inherit;
   cursor: pointer;
 }
+
+.metricCell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.metricValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chartButton {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: #2196f3;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.chartButton:hover {
+  opacity: 1;
+}

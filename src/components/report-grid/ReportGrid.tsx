@@ -11,6 +11,8 @@ import type {
   GetGroupRowAggParams,
   GetRowIdParams,
   GridApi,
+  GridReadyEvent,
+  IRowNode,
   PostSortRowsParams,
   RowStyle,
   RowClassParams,
@@ -18,12 +20,12 @@ import type {
   SortChangedEvent,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useThemeMode } from "@/components/layout/theme-mode";
 import type { MetricDef } from "@/config/metrics";
 import { GROUP_LABELS, sameList } from "@/config/views";
 import { leafKey } from "@/lib/data/apply-load-params";
-import type { LeafRow } from "@/lib/data/types";
+import type { LeafRow, Yyyymmdd } from "@/lib/data/types";
 import type { MetricContext } from "@/lib/metrics/accumulator";
 import { cachedLeaf, type GroupDimension } from "@/lib/metrics/aggregate";
 import type { CampaignStatus } from "@/lib/metrics/campaign-status";
@@ -31,7 +33,9 @@ import { DARK_PAINT, LIGHT_PAINT } from "@/lib/metrics/color";
 import type { SortItem } from "@/lib/url-state/codec";
 import { ensureAgGridSetup } from "./ag-setup";
 import { AGG_FUNCS, MAIN_MENU_ITEMS, buildColumnDefs, groupColumnSort, isTotalRow } from "./column-defs";
+import { exportGroupLabel, skipInExport, type ExportNode } from "./export";
 import { ACC, AUTO_GROUP_COL_ID, columnsFromState, groupAgg, sortFromState, type GroupAgg } from "./grid-model";
+import type { ReportGridContext } from "./MetricCell";
 import { GroupCell } from "./GroupCell";
 import { GroupHeader } from "./headers";
 import { gridThemeFor } from "./theme";
@@ -80,6 +84,23 @@ const getRowId = ({ data }: GetRowIdParams<LeafRow>) => leafKey(data);
 const getRowStyle = ({ node }: RowClassParams<LeafRow>) => (isTotalRow(node) ? TOTAL_ROW_STYLE : undefined);
 const sameSort = (a: readonly SortItem[], b: readonly SortItem[]) => JSON.stringify(a) === JSON.stringify(b);
 
+/** What the page outside the grid may ask of it. */
+export interface ReportGridHandle {
+  readonly exportCsv: (fileName: string) => void;
+}
+
+const asExportNode = (node: IRowNode<LeafRow>) => node as unknown as ExportNode;
+
+function exportCsv(api: GridApi<LeafRow>, fileName: string): void {
+  api.exportDataAsCsv({
+    fileName,
+    shouldRowBeSkipped: ({ node }) => skipInExport(asExportNode(node)),
+    processRowGroupCallback: ({ node }) => exportGroupLabel(asExportNode(node)),
+    // Raw numbers, not the formatted cell text ("$1,079" → 1079.2).
+    processCellCallback: ({ value }) => (typeof value === "number" ? String(value) : (value ?? "")),
+  });
+}
+
 export interface ReportGridProps {
   readonly rows: readonly LeafRow[];
   readonly ctx: MetricContext;
@@ -92,15 +113,29 @@ export interface ReportGridProps {
   readonly columns: readonly string[] | null;
   readonly sort: readonly SortItem[];
   readonly loading: boolean;
+  /** Date Range of the report: the mini chart has one point per day. */
+  readonly from: Yyyymmdd;
+  readonly to: Yyyymmdd;
+  /** Fill the parent's height (Full screen) instead of the page height. */
+  readonly fill?: boolean;
+  readonly onReady?: (handle: ReportGridHandle | null) => void;
   readonly onGroupsChange: (groups: GroupDimension[]) => void;
   readonly onColumnsChange: (columns: string[] | null) => void;
   readonly onSortChange: (sort: SortItem[]) => void;
 }
 
 export default function ReportGrid(props: ReportGridProps) {
-  const { rows, ctx, statuses, metrics, templateIds, groups, columns, sort, loading } = props;
-  const { onGroupsChange, onColumnsChange, onSortChange } = props;
+  const { rows, ctx, statuses, metrics, templateIds, groups, columns, sort, loading, from, to, fill } = props;
+  const { onGroupsChange, onColumnsChange, onSortChange, onReady } = props;
   const { mode } = useThemeMode();
+  const [api, setApi] = useState<GridApi<LeafRow> | null>(null);
+  const context = useMemo<ReportGridContext>(() => ({ ctx, from, to, dark: mode === "dark" }), [ctx, from, to, mode]);
+
+  useEffect(() => {
+    if (!api || !onReady) return;
+    onReady({ exportCsv: (fileName) => exportCsv(api, fileName) });
+    return () => onReady(null);
+  }, [api, onReady]);
 
   const rowData = useMemo(() => [...rows], [rows]);
   const metricIds = useMemo(() => new Set(metrics.map((m) => m.id)), [metrics]);
@@ -180,7 +215,7 @@ export default function ReportGrid(props: ReportGridProps) {
   );
 
   return (
-    <div style={{ height: GRID_HEIGHT }} data-testid="report-grid" data-rows={rows.length}>
+    <div style={{ height: fill ? "100%" : GRID_HEIGHT }} data-testid="report-grid" data-rows={rows.length}>
       <AgGridReact<LeafRow>
         theme={gridThemeFor(mode)}
         rowData={rowData}
@@ -202,6 +237,8 @@ export default function ReportGrid(props: ReportGridProps) {
         paginationPageSizeSelector={PAGE_SIZES}
         autoSizeStrategy={{ type: "fitCellContents" }}
         loading={loading}
+        context={context}
+        onGridReady={({ api: ready }: GridReadyEvent<LeafRow>) => setApi(ready)}
         onSortChanged={onSortChanged}
         onColumnRowGroupChanged={onColumnRowGroupChanged}
         onColumnVisible={onColumnVisible}
