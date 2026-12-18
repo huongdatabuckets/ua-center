@@ -13,3 +13,10 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | 7 | Ngưỡng chuyển chữ trắng trên ô heatmap | p ≥ 65% | So ảnh |
 | 8 | Lọc metric ở form áp ở cấp nào | Cấp cao nhất của cách nhóm hiện tại | User |
 | 9 | Icon network: dùng gói icon thương hiệu (simple-icons) hay vòng tròn chữ cái? | Vòng tròn chữ cái, màu cố định theo network | User |
+| 10 | Ảnh `02/04/06/07/08/21` nhóm Date › Network › Campaign › Country (người chụp tự đổi), ảnh `18/19` khớp View Default của SPEC | View Default theo SPEC; khi so ảnh `02` thì đặt Row Groups giống ảnh | So ảnh |
+| 11 | Header Cost Center hiện "Cost **2**": cột nhóm giữ thứ tự sắp xếp số 1 | Chỉ sắp Cost giảm dần; ngày giữ mới nhất trên cùng bằng `postSortRows`; số thứ tự chỉ hiện khi người dùng sắp nhiều cột | So ảnh |
+| 12 | `days` để tính DAU = số ngày có dòng trong nhóm hay số ngày của Date Range? | Số ngày khác nhau có dòng trong nhóm | User |
+| 13 | Trạng thái campaign xét "ngày cuối" của dữ liệu đã nạp hay ngày cuối Date Range? | Ngày cuối của dữ liệu đã nạp | User |
+| 14 | Nút "Nạp CSV" (`DATA.md`) chưa có chỗ trong SPEC | Đặt trên trang All Apps | User |
+| 15 | Dòng Date trên Cost Center có icon xanh (log hoạt động ngày đó) | Phase 1 bỏ | User |
+| 16 | Biến Network / Campaign / Country của insight nhận nhiều giá trị theo định dạng nào (Phase 2)? | `LoadParams` nhận mảng; CSV lọc tại chỗ; `bindVariables` để chỗ đổi định dạng khi team Databuckets xác nhận | Team Databuckets |

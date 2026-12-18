@@ -1,0 +1,65 @@
+# Campaign Center · Kế hoạch build Phase 1
+
+Duyệt ngày 18/12/2026. Làm theo "Thứ tự build" trong `SPEC.md`. Nhánh `phase1`, mỗi bước một commit.
+Xong bước nào: `npm test && npm run build && npm run lint && npx tsc --noEmit` sạch; bước giao diện chụp 1920×1080 đặt cạnh ảnh tham chiếu.
+
+## Quyết định thiết kế: accumulator cộng được
+- Mỗi dòng lá → `Accumulator` gồm tổng thô (costs, install_att, dau…), IAP đã nhân `(1 − fee/100)`.
+- Độ chín cohort cũng là phép cộng: với mỗi mốc m ∈ {0,1,2,3,7,14,30}, `mature[m] = {installs, costs, adRev, iapRev, users}`, dòng lá chỉ góp khi `cohort_age ≥ m`. Σᵐ ở dòng cha = tổng Σᵐ của con.
+- DAU: accumulator mang tập ngày (hợp khi gộp) để tính `days`.
+- `deriveMetrics(acc)` theo registry; chia 0 → `null` (ô trống); tử 0, mẫu > 0 → hiện 0.
+- Một hàm dùng chung cho dòng nhóm (`getGroupRowAgg`), Total, lọc metric, mini chart, export.
+- AG Grid: `rowData` luôn là dòng lá gốc; nhóm theo các chiều đang bật; nhóm cấp thấp nhất (`leafGroup`) không mở được, nên dòng lá không bao giờ hiện. Mini chart lấy số từng ngày qua `allLeafChildren`.
+
+## Bước 1. Khởi tạo + spike AG Grid
+- Next 16 + React 19, TS strict, antd 5.29 (+ `@ant-design/v5-patch-for-react-19`), `@ant-design/nextjs-registry`, `ag-grid-react` + `ag-grid-enterprise` v37, echarts + `echarts-for-react`, papaparse, dayjs, Vitest, Playwright, ESLint.
+- Font IBM Plex Sans (`next/font/google`).
+- `scripts/copy-data.mjs` (predev / prebuild): đọc `data/games.json`, chép CSV sang `public/data/`; thiếu file thì cảnh báo rõ, không làm hỏng build khi chưa có CSV.
+- `tests/fixtures/`: CSV mẫu tự tạo, **chỉ dùng trong test**; bộ sinh 20.000 dòng.
+- Spike `src/app/_spike/grid` (xoá cuối bước 6): nhóm 4 cấp với `leafGroup` không mở được, `getGroupRowAgg`, `groupAggFiltering`, `postSortRows` giữ ngày mới nhất trên cùng, Total ghim dưới, export theo cấp đang mở.
+
+## Bước 2. Data layer `src/lib/data/` + khung Phase 2
+| File | Việc |
+|---|---|
+| `types.ts` | `LeafRow`, `GameInfo` (thêm `orgId`, `insightId`), `LoadParams { from, to, network?, campaign?, country? }` (mỗi chiều là mảng giá trị, nghĩa "equals"), `DataSource { listGames(); load(game, params) → LeafRow[] }`, `DataLoadError` |
+| `csv-columns.ts` | Cột bắt buộc + bảng alias. Một chỗ duy nhất, CSV và API dùng chung |
+| `to-leaf-row.ts` | `toLeafRow(record)`: viết một lần, nhận ô dạng chuỗi (CSV) hoặc số (JSON API); chuẩn hoá số, ngày `yyyymmdd`, báo lỗi rõ khi thiếu cột / sai kiểu |
+| `apply-load-params.ts` | Lọc khoảng ngày + dimension "equals" trên mảng `LeafRow` (CSV dùng; API thì lọc phía Databuckets qua biến) |
+| `csv-snapshot-source.ts` | papaparse → `toLeafRow` → kiểm trùng khoá `network:campaign:country:date` → `apply-load-params` |
+| `databuckets/bind-variables.ts` | Hàm thuần: gắn `Install Range` [from, to], `Install Time` from → to+1, `Cohort Time` from → to+31, `Store fee %` = 0, Network / Campaign / Country vào `variable_values`; không sửa steps |
+| `databuckets/client.ts` (`server-only`) | Chữ ký các lệnh `get_insight`, `get_query_result2`, `run_insight2` (`skip_save: true`), `run_insight2_csv`; `fetch` truyền vào để test; header `Authorization: Bearer`; không log token |
+| `databuckets/databuckets-source.ts` (`server-only`) | `DataSource` theo luồng `DATA.md` Phase 2: lấy QueryModel (cache theo `modified_date`) → gắn biến → cache kết quả hoặc chạy → `toLeafRow`. Phần đọc kết quả chưa biết định dạng thì ném lỗi "chưa hỗ trợ" rõ ràng |
+| `src/app/api/report/route.ts` | Kiểm tham số; thiếu `DATABUCKETS_API_URL` hoặc `DATABUCKETS_TOKEN` → **501** `{ success:false, data:null, error }`. Trình duyệt chỉ gọi route này |
+| `.env.example` | Tên biến môi trường, không có giá trị thật |
+
+Test viết trước:
+- `toLeafRow`: thiếu cột → lỗi nêu tên cột; ô rỗng → 0; chữ rác → lỗi; ngày dạng `20261129.0`; CSV và JSON ra cùng một `LeafRow`.
+- CSV: trùng khoá → lỗi; lọc ngày lấy cả hai đầu; lọc dimension.
+- `bindVariables`: đúng các mốc ngày (qua cuối tháng / cuối năm), lọc rỗng = tất cả, không sửa object gốc.
+- Route: 501 khi chưa cấu hình; 400 khi tham số sai; token không bao giờ có trong response.
+
+## Bước 3. Metrics `src/lib/metrics/` + `src/config/` (TDD)
+- `config/metrics.ts` (registry đủ cột, kể cả các cột `available:false`), `config/templates.ts` ("Super"), `config/networks.ts`, `config/games.ts`.
+- `accumulator.ts`, `derive.ts`, `aggregate.ts`, `campaign-status.ts`, `filters.ts` (dimension equals / not equal, metric ở cấp cao nhất, trạng thái; nhiều dòng = AND), `daily-series.ts`, `format.ts`, `color.ts`, `dimension-labels.ts`.
+- Test: golden test mức lá (tới 1e-6; chưa có CSV thật thì `skipIf` + cảnh báo, không coi là pass); Total = tổng các cột CSV; tỉ lệ ở dòng cha ≠ trung bình tỉ lệ con; độ chín (tuổi 3 và 10 với D7, biên n−1 / n, ROAS dùng `mature.costs`, không cohort nào đủ tuổi → null); store fee 15%; `addAccumulators` có tính kết hợp và không sửa input; định dạng số; trạng thái campaign; 20.000 dòng gộp < 200ms.
+
+## Bước 4. Khung app
+`components/layout/` (AppShell, AppSider, AppHeader, AppFooter, Logo), `app/providers.tsx` (sáng / tối), `app/page.tsx` (All Apps + nút Nạp CSV), `app/apps/[game]/layout.tsx`, `app/apps/[game]/[section]/page.tsx` ("Sắp có"). Playwright + so ảnh `00`, `01`.
+
+## Bước 5. Form + toolbar + URL
+`components/campaign-center/` (ReportForm, DimensionFilterRow, MetricFilterRow, ReportToolbar, CampaignTabs, useReportState), `lib/url-state/codec.ts` (base64 JSON + type guard). Lọc dimension "equals" truyền vào `DataSource.load`; "not equal" lọc ở `metrics/filters.ts`.
+
+## Bước 6. Bảng `components/report-grid/`
+ag-setup, theme, column-defs, group-agg, cells (GroupCell, NetworkIcon, MetricCell), headers/MetricHeader, cell-style (max cùng cấp cùng cha, có cache), sort (`postSortRows`), menu, ReportGrid (`ssr:false`), index (API hẹp). So ảnh `02` (đặt Row Groups giống ảnh), `05`, `09`, `13`, `17`, `19`.
+
+## Bước 7. Mini chart, Full screen, Export CSV, Refresh, AI drawer giả
+MiniChartPopover, export.ts, FullscreenFrame, AiDrawer. So ảnh `10`, `13`, `15`.
+
+## Bước 8. Kiểm tra
+Playwright smoke + visual (`artifacts/compare/` + trang HTML so cạnh nhau), đo 20.000 dòng < 1 giây, rà soát (code, TypeScript, bảo mật), coverage `lib/` ≥ 80%, chạy lại golden test trên CSV thật.
+
+## Rủi ro chính
+- AG Grid Enterprise: license / watermark; API v37 thay đổi; lọc cột trên dòng nhóm (`groupAggFiltering`); clientSide khác serverSide của Cost Center.
+- Độ chín cohort: lệch 1 ngày (`cohort_age` tính tới ngày nào); áp không đều cho mẫu số / Total / mini chart / export → dùng chung một accumulator.
+- Chưa có CSV thật; tên cột CSV có thể khác `DATA.md` (`coh_age` / `cohort_age`, `d0_ad` / `Ad_rev_D0`).
+- antd 5 + React 19; hydration với `Intl.DisplayNames`; ảnh tham chiếu là app iOS (có SKAN, alert vàng).

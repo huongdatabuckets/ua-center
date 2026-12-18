@@ -9,6 +9,7 @@ Web app cho team UA: trang **Campaign Center** có giao diện và cách dùng g
 - `reference/screenshots/`: ảnh chụp Cost Center. Đây là đích cần giống.
 - `reference/insight-81523-formulas.txt`: công thức Databuckets đang dùng ở bước cuối insight.
 - `docs/OPEN-QUESTIONS.md`: điều chưa chốt và mặc định đang làm.
+- `docs/PLAN.md`: kế hoạch build Phase 1 đã duyệt (file, test, rủi ro từng bước).
 
 Không sửa thư mục `reference/`.
 
