@@ -63,6 +63,13 @@ Test viết trước:
 - `accumulator.ts`, `derive.ts`, `aggregate.ts`, `campaign-status.ts`, `filters.ts` (dimension equals / not equal, metric ở cấp cao nhất, trạng thái; nhiều dòng = AND), `daily-series.ts`, `format.ts`, `color.ts`, `dimension-labels.ts`.
 - Test: golden test mức lá (tới 1e-6; chưa có CSV thật thì `skipIf` + cảnh báo, không coi là pass); Total = tổng các cột CSV; tỉ lệ ở dòng cha ≠ trung bình tỉ lệ con; độ chín (tuổi 3 và 10 với D7, biên n−1 / n, ROAS dùng `mature.costs`, không cohort nào đủ tuổi → null); store fee 15%; `addAccumulators` có tính kết hợp và không sửa input; định dạng số; trạng thái campaign; 20.000 dòng gộp < 200ms.
 
+### Kết quả bước 3
+- Accumulator lưu trong một `Float64Array` (tổng cột rồi 5 tổng "đủ tuổi" cho mỗi mốc), đọc qua `sumOf` / `matureOf`. Bản object nhiều khoá chậm gấp 4 lần ngưỡng (790ms cho 20.000 dòng × 4 cấp); bản mảng chạy dưới 200ms (dưới 600ms khi đo coverage).
+- `cohort_age` trống: tuổi = số ngày từ `date` tới ngày dữ liệu cuối (OPEN-QUESTIONS #17).
+- Registry `src/config/metrics.ts` đủ cột template Super theo thứ tự Cost Center, thêm cột ẩn mặc định của DATA.md (LTV D2/D30, ROAS D30, RR D0/D30, Other IPDAU/RPM/RPDAU, Total RPDAU) và cột chưa có dữ liệu (`available: false`). Mỗi chỉ số có test riêng theo công thức DATA.md.
+- Golden test (`src/lib/metrics/golden.test.ts`) chạy với mọi CSV khai báo trong `data/games.json`; thiếu file thì hiện "todo" trong tổng kết, không tính là đạt. Đã chạy thử trên file giả có cột tỉ lệ tính theo `reference/insight-81523-formulas.txt`: đạt, và bắt được một ô lệch 0.01. Biến `GOLDEN_DATA_DIR` cho chạy trên thư mục khác. Databuckets để trống hoặc 0 khi chia cho 0 thì app để trống đều được coi là khớp.
+- Không tạo `config/games.ts`: thông tin game nằm ở `data/games.json`; icon / link store làm ở bước 4 nếu cần.
+
 ## Bước 4. Khung app
 `components/layout/` (AppShell, AppSider, AppHeader, AppFooter, Logo), `app/providers.tsx` (sáng / tối), `app/page.tsx` (All Apps + nút Nạp CSV), `app/apps/[game]/layout.tsx`, `app/apps/[game]/[section]/page.tsx` ("Sắp có"). Playwright + so ảnh `00`, `01`.
 

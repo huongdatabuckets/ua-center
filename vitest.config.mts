@@ -13,7 +13,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "tests/**/*.test.ts"],
     coverage: {
       provider: "v8",
-      include: ["src/lib/**", "scripts/**"],
+      include: ["src/lib/**", "src/config/**", "scripts/**"],
       exclude: ["**/*.test.ts"],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
