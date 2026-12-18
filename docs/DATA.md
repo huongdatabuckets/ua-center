@@ -19,31 +19,39 @@ Mỗi dòng kết quả là một ô lá: **network × campaign × country × da
 2. Run, rồi bấm Download CSV ở bảng kết quả (Databuckets chuẩn bị file rồi tải về). Đặt tên `data/<game>_<from>_<to>.csv`, ví dụ `data/slicemaster_20261129_20261217.csv`.
 3. App đọc mọi file trong `data/` (khai báo trong `data/games.json`) và cho nạp thêm file bằng nút "Nạp CSV".
 
-### Phase 2: gọi thẳng API Databuckets (giống giao diện app.databuckets.com)
-Đọc từ code giao diện Databuckets ngày 18/12/2026. Giao diện Databuckets gọi một API riêng (base URL là một AWS Lambda function URL ở eu-west-1, lấy trong bundle `app.databuckets.com`, đưa vào `.env.local` là `DATABUCKETS_API_URL`). Mọi lệnh gửi header `Authorization: Bearer <db_token>`, body JSON:
+### Phase 2: Databuckets MCP
+Server lấy số qua MCP của Databuckets (`DATABUCKETS_MCP_URL`, vd `https://a0.databuckets.com/mcp`, giao thức MCP Streamable HTTP), xác thực bằng `Authorization: Bearer <DATABUCKETS_MCP_TOKEN>`. Mỗi token gắn với một organization.
 
-| Endpoint | Gửi | Dùng để |
-|---|---|---|
-| `GET /get_insight?insight_id=` | | lấy QueryModel của insight (steps, `variable_definitions`, `variable_values`) |
-| `POST /get_query_result2` | `{org_id, query}` | lấy kết quả đã cache của đúng query này (404 khi chưa có) |
-| `POST /run_insight2` | `{org_id, query, skip_save, is_extended}` | chạy query, trả JSON có cột, dòng, `steps`, `eql` |
-| `POST /run_insight2_csv` | như trên | chạy và trả **URL file CSV** đã chuẩn bị (cho kết quả lớn) |
-| `GET /get_field_values` | dataset, field | danh sách giá trị cho ô lọc (Network, Campaign, Country) |
+Luồng app:
+1. QueryModel của insight mỗi game lưu sẵn ở `queries/<gameId>.json` (`{insight_id, insight_name, modified_date, query}`), chép bằng nút Copy QueryModel trên insight. Insight đổi logic thì chép lại file này. Server kiểm `insight_id` khớp `games.json`.
+2. Gắn biến (`bindVariables`), chỉ sửa `variable_values`, không đụng steps: `Install Range` = [from, to] (số yyyymmdd); `Install Time` = from → to + 1 ngày; `Cohort Time` = from → to + 31 ngày; `Store fee %` = 0 (app tự trừ fee); `Network` / `Campaign` / `Country` = giá trị lọc của form (mảng, rỗng = tất cả).
+3. Mở một phiên MCP (`initialize`), gọi tool `run_query` với QueryModel đã gắn biến (`skip_save: true`, `org_id` của game, `title` "UA Center · <game> <from>-<to>" để tìm lại bằng `search_results`). Tool trả `result_id`.
+4. Đọc toàn bộ kết quả bằng `fetch_results` (`section: "data"`, 200 dòng mỗi lần, 4 trang song song theo `total_rows`; không có `total_rows` thì đi theo `next_offset`). Kiểm mọi trang cùng cột và đủ số dòng; quá 200.000 dòng thì báo rút ngắn khoảng ngày.
+5. Bảng `{columns, rows}` đọc bằng `parseLeafTable`, dùng chung kiểm cột và chuẩn hoá (`toLeafRow`) với file CSV xuất tay Phase 1. Nhờ vậy tên cột, golden test và mọi phần tính số dùng chung.
+6. 429: chờ `Retry-After` rồi thử lại một lần nếu ≤ 20 giây; lâu hơn thì trả 429 cho trình duyệt với câu "Databuckets is busy, try again in N s". Token sai (401/403) báo "Databuckets MCP refused the token".
 
-Luồng app (y như giao diện Databuckets làm):
-1. Server lấy QueryModel của insight game (`get_insight`, cache theo `modified_date`).
-2. Gắn biến: `Install Range` = [from, to] (số yyyymmdd); `Install Time` = from → to + 1 ngày; `Cohort Time` = from → to + 31 ngày; `Store fee %` = 0; `Network` / `Campaign` / `Country` = giá trị lọc dimension của form (rỗng = tất cả). Thay `variable_values` trong query, không sửa steps.
-3. Gọi `get_query_result2`; không có cache thì `run_insight2` với `skip_save: true` (không ghi đè insight gốc). Kết quả lớn dùng `run_insight2_csv` rồi tải file từ URL trả về.
-4. Chuẩn hoá về đúng `LeafRow` như file CSV (cùng alias cột), trả cho trình duyệt. Phần tính chỉ số, gộp nhóm, độ chín, tô màu dùng lại y nguyên.
+Trình duyệt (`ApiSource`, bật khi server có cả `DATABUCKETS_MCP_URL` và `DATABUCKETS_MCP_TOKEN`):
+- Mở trang thì tải một lần **31 ngày gần nhất** (tới hôm nay, UTC) để có khoảng ngày cho Date Range, giá trị cho "Enter filters" và trạng thái campaign. Mọi Run Report trong 31 ngày đó cắt từ dữ liệu đã tải, không gọi lại Databuckets. Đúng số vì cohort của một ngày chỉ phụ thuộc ngày cài của nó, và query luôn lấy doanh thu tới 31 ngày sau `to`.
+- Khoảng ngày bắt đầu trước cửa sổ (vd link chia sẻ cũ) thì gọi `/api/report` đúng khoảng đó.
+- Chưa cấu hình MCP: app vẫn đọc CSV trong `data/` như Phase 1. "Load CSV" dùng được ở cả hai chế độ.
 
-Khác giao diện Databuckets ở một điểm: Databuckets dựng bảng nhiều cấp (Nested) bằng cách chạy thêm một query cho mỗi cấp cha. Campaign Center chỉ chạy **một** query ở mức lá rồi tự gộp trên trình duyệt, nên mở nhóm, đổi Row Groups, Total, mini chart không phải gọi lại API.
+Khác giao diện Databuckets ở một điểm: Databuckets dựng bảng nhiều cấp (Nested) bằng cách chạy thêm một query cho mỗi cấp cha. Campaign Center chỉ chạy **một** query ở mức lá rồi tự gộp trên trình duyệt, nên mở nhóm, đổi Row Groups, Total, mini chart không phải gọi lại.
 
-Token và bảo mật:
-- Token chỉ ở phía server (API route Next.js `src/app/api/report/route.ts`), không bao giờ gửi xuống trình duyệt, không ghi log.
-- Token là token phiên của người dùng (`db_token` sau khi đăng nhập Databuckets). App dùng thật cần một trong hai cách, chờ team Databuckets chốt (OPEN-QUESTIONS #2):
-  - Đăng nhập UA Center bằng tài khoản Databuckets, server dùng `db_token` của chính người đó (quyền xem theo đúng quyền trên Databuckets).
-  - Hoặc một token dịch vụ cho mỗi org (vd MCP token, nếu API chấp nhận).
-- Thông tin cấu hình mỗi game nằm trong `data/games.json`: `orgId`, `insightId`.
+Token:
+- Bây giờ: một token MCP cho cả app, trong `.env.local` phía server.
+- `/api/report` chưa có đăng nhập và giới hạn tần suất (OPEN-QUESTIONS #24): chỉ chạy máy nội bộ / sau VPN cho tới khi có.
+- Mỗi game cần token của org chứa insight (`orgId` trong `data/games.json`). Game ở org khác cần thêm cấu hình (OPEN-QUESTIONS #27).
+
+### Sau này: đăng nhập Google (chưa làm, thiết kế cùng user)
+- Người dùng **đăng nhập bằng Google** vào app.
+- Lần đầu nhập **API Token MCP** của mình (một lần). Token lưu phía server, gắn với tài khoản đã đăng nhập, không trả lại trình duyệt, không ghi log.
+- Mọi truy vấn vẫn đi qua MCP như trên, chỉ đổi token của app thành token của người dùng. Phần tính số, gộp nhóm, giao diện, `/api/report` không đổi.
+
+### Cache (bắt buộc)
+- `CachedSource` bọc ngoài nguồn MCP: cùng game + khoảng ngày + bộ lọc trong 10 phút trả lại một kết quả; request trùng đang chạy dùng chung một lần gọi; lỗi không cache; giữ tối đa 50 mục, bỏ mục cũ nhất.
+- Trình duyệt tải sẵn 31 ngày một lần rồi cắt tại chỗ, nên Run Report, mở nhóm, đổi Row Groups không gọi lại Databuckets.
+- Khi có token theo người dùng: khoá cache phải có thêm định danh người dùng (hoặc org của token), để một người không nhận số mà token của mình không được xem (OPEN-QUESTIONS #29).
+- Cache hiện nằm trong bộ nhớ của một tiến trình server: khởi động lại là mất. Cần cache dùng chung giữa nhiều máy chủ hay giữ lâu hơn (vd ngày cũ hầu như không đổi) thì quyết định khi deploy.
 
 ## Cột bảng lá (alias trong insight)
 Chiều: `network`, `campaign`, `country`, `date` (số yyyymmdd).

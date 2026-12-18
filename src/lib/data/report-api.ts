@@ -1,18 +1,18 @@
 // Logic of GET /api/report, kept apart from the Next route so it can be tested with fake dependencies.
-// Contract: { success, data, error }. 501 until Databuckets is configured. Never returns or logs the token.
+// Contract: { success, data, error }. 501 until Databuckets is configured. Never returns or logs the MCP token.
 import { DIMENSION_COLUMNS } from "./columns";
 import { DataLoadError, type DataLoadErrorCode, type DataSource, type GameInfo, type LoadParams } from "./types";
 import { daysBetween, parseYyyymmdd } from "./yyyymmdd";
 
 export interface DatabucketsEnv {
-  readonly apiUrl: string | undefined;
-  readonly token: string | undefined;
+  readonly mcpUrl: string | undefined;
+  readonly mcpToken: string | undefined;
 }
 
 export interface ReportApiDeps {
   readEnv(): DatabucketsEnv;
   loadGames(): Promise<readonly GameInfo[]>;
-  createSource(config: { apiUrl: string; token: string }, games: readonly GameInfo[]): DataSource;
+  createSource(config: { mcpUrl: string; mcpToken: string }, games: readonly GameInfo[]): DataSource;
   log(message: string, details?: Record<string, unknown>): void;
 }
 
@@ -25,6 +25,7 @@ const STATUS_BY_CODE: Partial<Record<DataLoadErrorCode, number>> = {
   INVALID_PARAMS: 400,
   GAME_NOT_FOUND: 404,
   UNSUPPORTED: 501,
+  RATE_LIMITED: 429,
 };
 const UPSTREAM_STATUS = 502;
 
@@ -73,13 +74,13 @@ function errorReply(error: unknown, log: ReportApiDeps["log"]): Response {
 
 export function createReportHandler(deps: ReportApiDeps) {
   return async function handle(request: Request): Promise<Response> {
-    const { apiUrl, token } = deps.readEnv();
-    if (!apiUrl || !token) return reply(501, null, "Databuckets API is not configured on this server");
+    const { mcpUrl, mcpToken } = deps.readEnv();
+    if (!mcpUrl || !mcpToken) return reply(501, null, "Databuckets MCP is not configured on this server");
     try {
       const { gameId, params } = parseRequest(new URL(request.url));
       const games = await deps.loadGames();
       if (!games.some((g) => g.id === gameId)) return reply(404, null, `unknown game "${gameId}"`);
-      const rows = await deps.createSource({ apiUrl, token }, games).load(gameId, params);
+      const rows = await deps.createSource({ mcpUrl, mcpToken }, games).load(gameId, params);
       return reply(200, rows, null);
     } catch (error) {
       return errorReply(error, deps.log);

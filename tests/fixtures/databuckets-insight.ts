@@ -1,4 +1,4 @@
-// Shape of a Databuckets get_insight response, copied from insight 81523 (read 18/12/2026) with the 30 query steps
+// Shape of a saved Databuckets insight, copied from insight 81523 (read 18/12/2026) with the 30 query steps
 // replaced by one placeholder. Only the structure matters for tests; values are the insight's saved defaults.
 const timeRange = (start: string, end: string) => ({
   absolute: { start_time: start, end_time: end, start_time_fx: null, end_time_fx: null },

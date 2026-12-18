@@ -45,6 +45,7 @@ export type DataLoadErrorCode =
   | "GAME_NOT_FOUND"
   | "INVALID_PARAMS"
   | "UPSTREAM"
+  | "RATE_LIMITED"
   | "UNSUPPORTED";
 
 /** Every data-layer failure. Messages are safe to show to users: they never contain tokens or response bodies. */

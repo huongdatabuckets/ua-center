@@ -83,7 +83,7 @@ Ad Group Intel, Activity Logs, AI Chat thật, sửa Bid, cột Budget / Benchma
 
 ## Thứ tự build
 1. Khởi tạo Next.js + TS strict + antd + AG Grid Enterprise + Vitest + Playwright + ESLint. Font IBM Plex Sans. Chép `data/*.csv` mẫu sang `public/data/` qua `data/games.json`.
-2. **Data layer** `src/lib/data/`: interface `DataSource { listGames(); load(game, { from, to, network?, campaign?, country? }) → LeafRow[] }`, `CsvSnapshotSource` (đọc CSV, chuẩn hoá kiểu số, kiểm cột bắt buộc, báo lỗi rõ khi thiếu cột). Hàm chuẩn hoá dòng (`toLeafRow`) viết một lần, dùng chung cho CSV và API sau này. Tạo sẵn khung `DatabucketsSource` + API route `src/app/api/report/route.ts` theo luồng ở `DATA.md` mục Phase 2, chưa bật (trả 501 khi chưa có `DATABUCKETS_API_URL` và token); trình duyệt chỉ gọi `/api/report`, không gọi thẳng Databuckets.
+2. **Data layer** `src/lib/data/`: interface `DataSource { listGames(); load(game, { from, to, network?, campaign?, country? }) → LeafRow[] }`, `CsvSnapshotSource` (đọc CSV, chuẩn hoá kiểu số, kiểm cột bắt buộc, báo lỗi rõ khi thiếu cột). Hàm chuẩn hoá dòng (`toLeafRow`) viết một lần, dùng chung cho CSV và API sau này. Tạo sẵn khung `DatabucketsSource` + API route `src/app/api/report/route.ts` theo luồng ở `DATA.md` mục Phase 2, chưa bật (trả 501 khi chưa có `DATABUCKETS_MCP_URL` và token); trình duyệt chỉ gọi `/api/report`, không gọi thẳng Databuckets.
 3. **Metrics** `src/lib/metrics/`: registry chỉ số (id = `field` Cost Center, tên, tiền tố header, công thức trên tổng, mốc Dn, định dạng, kiểu tô, hue, help, `available`), hàm gộp nhóm nhiều cấp, độ chín cohort, store fee, trạng thái campaign. Hàm thuần, test trước (xem Kiểm số).
 4. **Khung app**: sider, header, footer, trang All Apps, route game, sáng / tối.
 5. **Form + toolbar**: Template, Date Range, Store fee, Filters, Run Report, Campaign / View segmented, đồng bộ URL.
@@ -100,7 +100,7 @@ Ad Group Intel, Activity Logs, AI Chat thật, sửa Bid, cột Budget / Benchma
 - **Giao diện**: đặt cạnh ảnh `02`, `05`, `09`, `10`, `13`: bố cục, màu ô, định dạng số, cỡ dòng khớp bằng mắt.
 
 ## Phase 2 (ghi lại để thiết kế không chặn đường)
-- `DatabucketsSource` live: gọi API Databuckets như giao diện app.databuckets.com (`get_insight` → gắn biến → `get_query_result2` / `run_insight2` với `skip_save: true`), qua API route phía server, cache theo (game, range, bộ lọc). Chi tiết ở `DATA.md`.
+- `DatabucketsSource` live: gửi QueryModel của insight (đã gắn biến) lên Databuckets qua MCP (`run_query` → `fetch_results`), qua API route phía server, cache theo (game, range, bộ lọc). Sau này: đăng nhập Google, mỗi người nhập API Token MCP một lần, cache giữ nguyên. Chi tiết ở `DATA.md`.
 - Ad Group Intel (dùng `l2_perf_creative`), Activity Logs, AI Chat nối Claude với dữ liệu đang xem.
 - Cảnh báo (chấm đỏ), Budget / Bid từ API network, Predict (mô hình trong `ua-prediction-model.md` của Project UA Center), SKAN khi có iOS.
 - Các trang khác của menu (Creative Center, Site ID Center, Release Intel) dùng lại `report-grid`.

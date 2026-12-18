@@ -5,7 +5,7 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | # | Câu hỏi | Mặc định đang làm | Ai quyết |
 |---|---|---|---|
 | 1 | License AG Grid Enterprise: mua (để giống hệt nhanh) hay tự viết nhóm dòng trên bản Community? | Dùng Enterprise ở chế độ dùng thử khi phát triển, code bảng gói riêng trong `report-grid/` | User |
-| 2 | API Databuckets (Phase 2): đã biết endpoint và luồng (`DATA.md`). Còn chờ: dùng token gì cho server (đăng nhập bằng tài khoản Databuckets hay token dịch vụ / MCP token), giới hạn số dòng và thời gian chạy, CORS | Phase 1 đọc CSV tải từ nút Download CSV; code sẵn interface `DataSource` để thay | Team Databuckets |
+| 2 | Lấy số Databuckets (Phase 2): dùng đường nào, giới hạn số dòng / thời gian chạy | **Đã chốt:** MCP của Databuckets (`run_query` → `fetch_results`) với token MCP theo org, xem `DATA.md` Phase 2. Còn chờ: giới hạn tần suất của org, thời gian chạy tối đa với query mức lá | Team Databuckets |
 | 3 | Trạng thái campaign (Running / Not running / Unknown) lấy từ đâu? | Suy từ cost ngày cuối (`DATA.md`) | User |
 | 4 | Chấm đỏ cạnh campaign trên Cost Center là cảnh báo (vd "Cost decreases more than 30%") hay trạng thái? | Phase 1: chấm xanh / xám theo trạng thái suy ra; đỏ để dành cho cảnh báo | User |
 | 5 | DAU ở dòng gộp nhiều ngày: trung bình / ngày hay tổng user-ngày? | Trung bình / ngày (Σdau / số ngày); RPDAU, IPDAU dùng tổng user-ngày | User |
@@ -19,7 +19,7 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | 13 | Trạng thái campaign xét "ngày cuối" của dữ liệu đã nạp hay ngày cuối Date Range? | Ngày cuối của dữ liệu đã nạp | User |
 | 14 | Nút "Nạp CSV" (`DATA.md`) chưa có chỗ trong SPEC | Đặt trên trang All Apps | User |
 | 15 | Dòng Date trên Cost Center có icon xanh (log hoạt động ngày đó) | Phase 1 bỏ | User |
-| 16 | Biến Network / Campaign / Country của insight nhận nhiều giá trị theo định dạng nào (Phase 2)? | `LoadParams` nhận mảng; CSV lọc tại chỗ; `bindVariables` để chỗ đổi định dạng khi team Databuckets xác nhận | Team Databuckets |
+| 16 | Biến Network / Campaign / Country của insight nhận nhiều giá trị theo định dạng nào (Phase 2)? | **Đã rõ một phần:** `MultipleStrings` nhận mảng `string_values`. Còn chờ xác nhận mảng rỗng = tất cả (insight đang lưu `[]`) | Team Databuckets |
 | 17 | Dòng lá có cost nhưng `cohort_age` trống (insight lấy Min `coh_age`, dòng không có cohort thì rỗng): đếm vào mẫu số mốc Dn thế nào? | `toLeafRow` giữ `null`; bước 3 tính tuổi từ `date` so với ngày dữ liệu cuối cho dòng này. Kiểm lại khi có CSV thật | User |
 | 18 | Cột định dạng 2 số lẻ (IPM, IPDAU, Sessions, Play Time) và phần trăm: Cost Center luôn hiện 2 số lẻ (`12.30`) hay tối đa 2 (`12.3`)? Ảnh có `100%` nên đang theo "tối đa 2" | Tối đa 2 số lẻ, bỏ số 0 cuối | So ảnh |
 | 19 | Lọc metric áp trước hay sau lọc trạng thái campaign (toolbar)? | Sau: lọc dimension → trạng thái → metric, nên "Running" + "Cost ≥ 100" giữ network có tổng Cost của các campaign đang chạy ≥ 100 | User |
@@ -27,5 +27,9 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | 21 | Ảnh `02` nhóm Date › Network › Campaign › Country mà View vẫn sáng "Default". Khi Row Groups được đổi tay, View của Cost Center giữ mục cũ hay bỏ chọn? | Bỏ chọn (không mục nào sáng), URL ghi `groupBy=…`; bấm Default / Country thì về nhóm có sẵn | So ảnh |
 | 22 | Cách tô ô ở dark mode (ảnh `17`): màu thanh và cách pha heatmap với nền tối | Thanh `#1f3a56`; heatmap pha với nền của theme. Chỉnh khi có ảnh rõ hơn | So ảnh |
 | 23 | Cột nhóm trong file Export CSV của Cost Center ghi gì (chỉ tên cấp đó, hay đường dẫn từ cấp trên)? Chưa có file mẫu | Đường dẫn "applovin -> AL_US -> 2026-12-17" (kiểu mặc định của AG Grid), giá trị thô của chiều (mã network, mã nước, ngày `yyyy-mm-dd`) | User |
-| 24 | `/api/report` (Phase 2) chưa có đăng nhập, giới hạn tần suất hay cache: ai gọi được host là chạy insight bằng token của server | Đang trả 501 nên chưa ảnh hưởng. Trước khi bật Phase 2: đặt app sau SSO / VPN hoặc thêm kiểm tra đăng nhập, giới hạn theo IP, cache ngắn theo game + khoảng ngày | User / team hạ tầng |
+| 24 | `/api/report` (Phase 2) chưa có đăng nhập hay giới hạn tần suất: ai gọi được host là chạy insight bằng token của server | Cache 10 phút đã có (`CachedSource`). Trước khi mở cho nhiều người: chạy sau SSO / VPN; về lâu dài thay bằng đăng nhập Google (#29) | User / team hạ tầng |
 | 25 | CSV snapshot được chép vào `public/data/` nên bất kỳ ai vào được host đều tải được (spend, doanh thu theo campaign) | Chấp nhận nếu app chỉ chạy máy nội bộ / sau VPN; nếu deploy dùng chung thì chuyển sang route handler có đăng nhập | User |
+| 26 | Chế độ live chỉ tải sẵn 31 ngày gần nhất: Date Range chọn được trong 31 ngày đó (link cũ hơn vẫn chạy được) | 31 ngày, đủ cho dữ liệu hiện có (AppsFlyer từ 29/11/2026). Tăng khi team cần xem xa hơn, đổi lại query đầu nặng hơn | User |
+| 27 | Mỗi token MCP chỉ chạy trong một org. Game nằm ở org khác (Last Combat, Swarm…) dùng token nào? | Một token (`DATABUCKETS_MCP_TOKEN`) cho cả app; thêm token theo `orgId` khi có game ở org khác, hoặc dùng token của từng người sau khi có đăng nhập Google (#29) | User / Team Databuckets |
+| 28 | Chưa chạy thử với token thật: biến `TimeRange` (Install Time, Cohort Time) có nhận như lưu trong insight không, bảng `fetch_results` có cùng tên cột với Download CSV trên giao diện không, `run_query` mất bao lâu với query mức lá | Code theo giả định "có"; chạy thử lần đầu khi có token để xác nhận | Chạy thử |
+| 29 | Sau này: đăng nhập Google + mỗi người nhập API Token MCP một lần | Chưa làm, thiết kế cùng user. Cần chốt: tài khoản Google nào được vào (domain công ty?), token lưu ở đâu phía server và mã hoá thế nào, khoá cache thêm người dùng / org của token | User |

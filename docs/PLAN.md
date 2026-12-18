@@ -39,9 +39,9 @@ Xong bước nào: `npm test && npm run build && npm run lint && npx tsc --noEmi
 | `apply-load-params.ts` | Lọc khoảng ngày + dimension "equals" trên mảng `LeafRow` (CSV dùng; API thì lọc phía Databuckets qua biến) |
 | `csv-snapshot-source.ts` | papaparse → `toLeafRow` → kiểm trùng khoá `network:campaign:country:date` → `apply-load-params` |
 | `databuckets/bind-variables.ts` | Hàm thuần: gắn `Install Range` [from, to], `Install Time` from → to+1, `Cohort Time` from → to+31, `Store fee %` = 0, Network / Campaign / Country vào `variable_values`; không sửa steps |
-| `databuckets/client.ts` (`server-only`) | Chữ ký các lệnh `get_insight`, `get_query_result2`, `run_insight2` (`skip_save: true`), `run_insight2_csv`; `fetch` truyền vào để test; header `Authorization: Bearer`; không log token |
-| `databuckets/databuckets-source.ts` (`server-only`) | `DataSource` theo luồng `DATA.md` Phase 2: lấy QueryModel (cache theo `modified_date`) → gắn biến → cache kết quả hoặc chạy → `toLeafRow`. Phần đọc kết quả chưa biết định dạng thì ném lỗi "chưa hỗ trợ" rõ ràng |
-| `src/app/api/report/route.ts` | Kiểm tham số; thiếu `DATABUCKETS_API_URL` hoặc `DATABUCKETS_TOKEN` → **501** `{ success:false, data:null, error }`. Trình duyệt chỉ gọi route này |
+| `databuckets/client.ts`, `mcp-session.ts` (`server-only`) | Phiên MCP (Streamable HTTP, JSON-RPC) tới Databuckets; `run_query` rồi đọc hết `fetch_results`; `fetch` truyền vào để test; header `Authorization: Bearer`; không log token |
+| `databuckets/databuckets-source.ts` (`server-only`) | `DataSource` theo luồng `DATA.md` Phase 2: QueryModel đã lưu → gắn biến → MCP → `parseLeafTable` |
+| `src/app/api/report/route.ts` | Kiểm tham số; thiếu `DATABUCKETS_MCP_URL` hoặc `DATABUCKETS_MCP_TOKEN` → **501** `{ success:false, data:null, error }`. Trình duyệt chỉ gọi route này |
 | `.env.example` | Tên biến môi trường, không có giá trị thật |
 
 Test viết trước:
@@ -51,7 +51,7 @@ Test viết trước:
 - Route: 501 khi chưa cấu hình; 400 khi tham số sai; token không bao giờ có trong response.
 
 ### Kết quả bước 2
-- Đã đọc insight 81523 (get_insight, chỉ đọc). Tên cột bước cuối khớp đúng `DATA.md` (`cohort_age`, `Ad_rev_Dn`, `IAP_rev_Dn`, `users_Dn`…), nên **bỏ bảng alias**; file đổi tên thành `columns.ts`. Cột tỉ lệ (`LTV_Dn`, `ROAS_Dn`…) và `date_cnt` bị bỏ qua khi đọc.
+- Đã đối chiếu insight 81523 (chỉ đọc). Tên cột bước cuối khớp đúng `DATA.md` (`cohort_age`, `Ad_rev_Dn`, `IAP_rev_Dn`, `users_Dn`…), nên **bỏ bảng alias**; file đổi tên thành `columns.ts`. Cột tỉ lệ (`LTV_Dn`, `ROAS_Dn`…) và `date_cnt` bị bỏ qua khi đọc.
 - Định dạng biến thật: `Install Range` = DoubleNumbers `number_values` [from, to]; `Install Time` / `Cohort Time` = TimeRange `time_range.absolute` ISO nửa đêm UTC; Network / Campaign / Country = MultipleStrings `string_values` (rỗng = tất cả); `Store fee %` = SingleNumber `number_values`. Insight đang có `start_time_fx` / `end_time_fx` tự tính từ Install Range; `bindVariables` ghi giá trị tuyệt đối và để fx = null.
 - `cohort_age` trống → `null` (OPEN-QUESTIONS #17); ô số trống → 0.
 - Chưa làm cache QueryModel theo `modified_date` (chưa có người dùng thật của DatabucketsSource).

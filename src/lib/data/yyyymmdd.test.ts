@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { daysBetween, parseYyyymmdd, shiftDays, toUtcIso } from "./yyyymmdd";
+import { daysBetween, parseYyyymmdd, shiftDays, todayUtc, toUtcIso } from "./yyyymmdd";
 
 describe("parseYyyymmdd", () => {
   test.each([
@@ -36,4 +36,8 @@ describe("date arithmetic in UTC", () => {
   test("toUtcIso gives midnight UTC", () => {
     expect(toUtcIso(20261129)).toBe("2026-11-29T00:00:00.000Z");
   });
+});
+
+test("todayUtc reads the UTC date, not the local one", () => {
+  expect(todayUtc(Date.UTC(2026, 11, 18, 23, 59))).toBe(20261218);
 });

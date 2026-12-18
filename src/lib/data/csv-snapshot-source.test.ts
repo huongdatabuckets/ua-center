@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { makeSyntheticLeaves, toCsv } from "../../../tests/fixtures/synthetic.ts";
-import { CsvSnapshotSource, parseLeafCsv } from "./csv-snapshot-source";
+import { CsvSnapshotSource, parseLeafCsv, parseLeafTable } from "./csv-snapshot-source";
 import { DataLoadError } from "./types";
 
 const GAME = {
@@ -115,5 +115,23 @@ describe("CsvSnapshotSource", () => {
     });
     files["slice_b.csv"] = FILES["slice_b.csv"];
     await expect(source.load("slicemaster", { from: 20261215, to: 20261217 })).resolves.toHaveLength(12);
+  });
+});
+
+describe("parseLeafTable", () => {
+  const [header = "", ...lines] = toCsv(makeSyntheticLeaves({ seed: 5, lastDate: 20261217, days: 2, networks: [{ network: "unity", campaigns: ["UN_ALL"] }], countries: ["US"] })).trim().split(/\r?\n/);
+  const columns = header.split(",");
+  const rows = lines.map((line) => line.split(",").map((cell) => (cell === "" || Number.isNaN(Number(cell)) ? cell : Number(cell))));
+
+  test("reads a { columns, rows } table with numbers the same as the CSV", () => {
+    expect(parseLeafTable(columns, rows, "t")).toEqual(parseLeafCsv([header, ...lines].join("\n"), "t"));
+  });
+
+  test("a table without the needed columns fails like a CSV", () => {
+    expect(() => parseLeafTable(["network"], [["unity"]], "t")).toThrow(expect.objectContaining({ code: "MISSING_COLUMNS" }));
+  });
+
+  test("a row with the wrong number of values names the row", () => {
+    expect(() => parseLeafTable(columns, [["unity"]], "t")).toThrow(`t row 1: 1 values for ${columns.length} columns`);
   });
 });

@@ -29,4 +29,7 @@ export const shiftDays = (value: Yyyymmdd, days: number): Yyyymmdd => fromUtcMs(
 
 export const daysBetween = (from: Yyyymmdd, to: Yyyymmdd): number => Math.round((toUtcMs(to) - toUtcMs(from)) / DAY_MS);
 
+/** Today's date in UTC. */
+export const todayUtc = (nowMs: number = Date.now()): Yyyymmdd => fromUtcMs(nowMs);
+
 export const toUtcIso = (value: Yyyymmdd): string => new Date(toUtcMs(value)).toISOString();

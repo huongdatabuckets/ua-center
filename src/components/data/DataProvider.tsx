@@ -1,8 +1,10 @@
 "use client";
 
-// Browser-side DataSource: CSV snapshots under /data (copied by scripts/copy-data.mjs) plus CSVs the user loads
-// with "Load CSV" for this session. Pages read data only through useDataSource().
+// Browser-side DataSource: live numbers through /api/report when the server has Databuckets MCP
+// configured, otherwise CSV snapshots under /data (copied by scripts/copy-data.mjs); plus CSVs the user loads with
+// "Load CSV" for this session. Pages read data only through useDataSource().
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { ApiSource } from "@/lib/data/api-source";
 import { CsvSnapshotSource, parseLeafCsv } from "@/lib/data/csv-snapshot-source";
 import { DataLoadError, type DataSource } from "@/lib/data/types";
 import { checkUploadSize, withUploadedRows } from "@/lib/data/uploaded-source";
@@ -26,8 +28,18 @@ interface DataContextValue {
 
 const DataContext = createContext<DataContextValue | null>(null);
 
-export function DataProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState(() => ({ source: new CsvSnapshotSource(fetchDataFile) as DataSource, version: 0 }));
+async function fetchJson(url: string): Promise<{ status: number; body: unknown }> {
+  const response = await fetch(url, { cache: "no-store" });
+  return { status: response.status, body: await response.json().catch(() => null) };
+}
+
+function initialSource(live: boolean): DataSource {
+  const snapshots = new CsvSnapshotSource(fetchDataFile);
+  return live ? new ApiSource({ listGames: () => snapshots.listGames(), fetchJson }) : snapshots;
+}
+
+export function DataProvider({ children, live = false }: { children: ReactNode; live?: boolean }) {
+  const [state, setState] = useState(() => ({ source: initialSource(live), version: 0 }));
 
   const uploadCsv = useCallback(async (gameId: string, file: File) => {
     checkUploadSize(file.size, file.name);

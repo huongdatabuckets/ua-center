@@ -1,58 +1,127 @@
-// Databuckets REST client (docs/DATA.md "Phase 2"). Server only: it holds the API token.
-// Errors carry the endpoint and HTTP status only, never the token or the response body.
+// Databuckets MCP client (docs/DATA.md "Phase 2"): runs the insight QueryModel with the run_query tool and reads the
+// whole result with fetch_results. Server only: it holds the MCP token. Errors never carry the token.
 import "server-only";
 import { DataLoadError } from "../types";
 import type { DatabucketsQueryModel } from "./bind-variables";
+import { createMcpSession, type FetchFn, type SleepFn } from "./mcp-session";
 
-export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
+export type { FetchFn, SleepFn } from "./mcp-session";
 
 export interface DatabucketsClientOptions {
-  readonly baseUrl: string;
+  /** Databuckets MCP endpoint (DATABUCKETS_MCP_URL), e.g. https://a0.databuckets.com/mcp. */
+  readonly url: string;
+  /** MCP token of the organization (DATABUCKETS_MCP_TOKEN), sent as Authorization: Bearer. */
   readonly token: string;
   readonly fetchFn?: FetchFn;
+  readonly sleep?: SleepFn;
+}
+
+export interface ResultTable {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly unknown[])[];
+}
+
+export interface RunOptions {
+  readonly orgId?: number;
+  /** Catalog title on Databuckets, so runs from the app can be found with search_results. */
+  readonly title: string;
 }
 
 export interface DatabucketsClient {
-  getInsight(insightId: number): Promise<unknown>;
-  /** Cached result of a query, or null when Databuckets has none (404). */
-  getQueryResult(orgId: number, query: DatabucketsQueryModel): Promise<unknown>;
-  /** Runs the query without saving it over the insight (skip_save). */
-  runInsight(orgId: number, query: DatabucketsQueryModel): Promise<unknown>;
-  runInsightCsv(orgId: number, query: DatabucketsQueryModel): Promise<unknown>;
+  runQuery(query: DatabucketsQueryModel, options: RunOptions): Promise<ResultTable>;
 }
 
-const HTTP_NOT_FOUND = 404;
+/** fetch_results returns at most this many rows per call. */
+const PAGE_SIZE = 200;
+/** Pages read at the same time once the total row count is known. */
+const PAGE_CONCURRENCY = 4;
+/** A leaf table this large means the query is wrong (or the range far too long): stop rather than page forever. */
+const MAX_ROWS = 200_000;
 
-export function createDatabucketsClient({ baseUrl, token, fetchFn = fetch }: DatabucketsClientOptions): DatabucketsClient {
-  const base = new URL(baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
-  if (base.protocol !== "https:") throw new Error("DATABUCKETS_API_URL must use https");
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
-  async function call(endpoint: string, init: RequestInit, allowNotFound = false): Promise<unknown> {
-    const name = endpoint.split("?")[0];
-    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-    let response: Response;
-    try {
-      response = await fetchFn(new URL(endpoint, base).toString(), { ...init, headers, cache: "no-store" });
-    } catch {
-      throw new DataLoadError("UPSTREAM", `Databuckets ${name} could not be reached`);
-    }
-    if (allowNotFound && response.status === HTTP_NOT_FOUND) return null;
-    if (!response.ok) throw new DataLoadError("UPSTREAM", `Databuckets ${name} failed with HTTP ${response.status}`);
-    try {
-      return await response.json();
-    } catch {
-      throw new DataLoadError("UPSTREAM", `Databuckets ${name} returned invalid JSON`);
-    }
+interface Page extends ResultTable {
+  readonly total: number | null;
+  readonly nextOffset: number | null;
+}
+
+type FetchPage = (offset: number) => Promise<Page>;
+
+function readPage(payload: unknown): Page {
+  if (!isObject(payload) || !Array.isArray(payload.columns) || !Array.isArray(payload.rows)) {
+    throw new DataLoadError("UPSTREAM", "Databuckets MCP fetch_results returned no table");
   }
-
-  const post = (endpoint: string, body: unknown, allowNotFound = false) =>
-    call(endpoint, { method: "POST", body: JSON.stringify(body) }, allowNotFound);
-  const runBody = (orgId: number, query: DatabucketsQueryModel) => ({ org_id: orgId, query, skip_save: true, is_extended: false });
-
+  const rows = payload.rows.filter((row): row is unknown[] => Array.isArray(row));
+  if (rows.length !== payload.rows.length) throw new DataLoadError("UPSTREAM", "Databuckets MCP fetch_results returned a malformed row");
   return {
-    getInsight: (insightId) => call(`get_insight?insight_id=${encodeURIComponent(insightId)}`, { method: "GET" }),
-    getQueryResult: (orgId, query) => post("get_query_result2", { org_id: orgId, query }, true),
-    runInsight: (orgId, query) => post("run_insight2", runBody(orgId, query)),
-    runInsightCsv: (orgId, query) => post("run_insight2_csv", runBody(orgId, query)),
+    columns: payload.columns.map(String),
+    rows,
+    total: typeof payload.total_rows === "number" ? payload.total_rows : null,
+    nextOffset: typeof payload.next_offset === "number" ? payload.next_offset : null,
+  };
+}
+
+const sameColumns = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((column, i) => column === b[i]);
+
+/** Runs async tasks with at most `limit` in flight; results keep the order of `tasks`. */
+async function inBatches<T>(tasks: readonly (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const results: T[] = [];
+  for (let start = 0; start < tasks.length; start += limit) {
+    results.push(...(await Promise.all(tasks.slice(start, start + limit).map((task) => task()))));
+  }
+  return results;
+}
+
+async function parallelPages(total: number, fetchPage: FetchPage): Promise<Page[]> {
+  if (total > MAX_ROWS) throw new DataLoadError("UPSTREAM", `the query returned ${total} rows, more than ${MAX_ROWS}; shorten the date range`);
+  const offsets: number[] = [];
+  for (let offset = PAGE_SIZE; offset < total; offset += PAGE_SIZE) offsets.push(offset);
+  return inBatches(offsets.map((offset) => () => fetchPage(offset)), PAGE_CONCURRENCY);
+}
+
+/** Without a total row count, follows next_offset one page at a time. */
+async function followPages(first: Page, fetchPage: FetchPage): Promise<Page[]> {
+  const pages: Page[] = [];
+  let read = first.rows.length;
+  let next = first.nextOffset;
+  while (next !== null) {
+    if (next < read || read > MAX_ROWS) throw new DataLoadError("UPSTREAM", "Databuckets MCP paging did not move forward");
+    const page = await fetchPage(next);
+    if (page.rows.length === 0) break;
+    pages.push(page);
+    read += page.rows.length;
+    next = page.nextOffset;
+  }
+  return pages;
+}
+
+function joinPages(pages: readonly Page[]): ResultTable {
+  const [first] = pages;
+  if (!first) throw new DataLoadError("UPSTREAM", "Databuckets MCP returned no page");
+  if (pages.some((page) => !sameColumns(page.columns, first.columns))) {
+    throw new DataLoadError("UPSTREAM", "Databuckets MCP pages disagree on the columns");
+  }
+  const rows = pages.flatMap((page) => page.rows);
+  if (first.total !== null && rows.length !== first.total) {
+    throw new DataLoadError("UPSTREAM", `Databuckets MCP returned ${rows.length} of ${first.total} rows`);
+  }
+  return { columns: first.columns, rows };
+}
+
+export function createDatabucketsClient({ url, token, fetchFn, sleep }: DatabucketsClientOptions): DatabucketsClient {
+  return {
+    async runQuery(query, { orgId, title }) {
+      const session = await createMcpSession({ url, token, fetchFn, sleep });
+      const orgArgument = orgId === undefined ? {} : { org_id: orgId };
+      const run = await session.callTool("run_query", { query, title, skip_save: true, ...orgArgument });
+      const resultId = isObject(run) ? run.result_id : undefined;
+      if (typeof resultId !== "string" || resultId === "") throw new DataLoadError("UPSTREAM", "Databuckets MCP run_query returned no result_id");
+
+      const fetchPage: FetchPage = async (offset) =>
+        readPage(await session.callTool("fetch_results", { result_id: resultId, section: "data", offset, limit: PAGE_SIZE }));
+      const first = await fetchPage(0);
+      const rest = first.total === null ? await followPages(first, fetchPage) : await parallelPages(first.total, fetchPage);
+      return joinPages([first, ...rest]);
+    },
   };
 }

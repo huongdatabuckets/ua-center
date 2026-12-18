@@ -9,7 +9,7 @@ import { useThemeMode } from "@/components/layout/theme-mode";
 /** Sizes measured on Cost Center (reference/COSTCENTER-UI.md "Token giao diện"). */
 const SIDER_BG = "#001529";
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({ children, live }: { children: ReactNode; live: boolean }) {
   const { mode } = useThemeMode();
   return (
     <ConfigProvider
@@ -23,7 +23,7 @@ export function Providers({ children }: { children: ReactNode }) {
       }}
     >
       <AntApp>
-        <DataProvider>{children}</DataProvider>
+        <DataProvider live={live}>{children}</DataProvider>
       </AntApp>
     </ConfigProvider>
   );

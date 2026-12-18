@@ -12,6 +12,25 @@ export type FetchText = (path: string) => Promise<string>;
 const GAMES_FILE = "games.json";
 const HEADER_ROW_OFFSET = 2; // papaparse rows are 0-based and the header is line 1
 
+/** Throws MISSING_COLUMNS when a result lacks a column the app needs. */
+export function assertLeafColumns(columns: readonly string[], source: string): void {
+  const missing = findMissingColumns(columns);
+  if (missing.length > 0) {
+    throw new DataLoadError("MISSING_COLUMNS", `${source}: missing columns ${missing.join(", ")}`);
+  }
+}
+
+/** Reads a result table ({ columns, rows } as Databuckets returns it) into LeafRows, like a CSV file. */
+export function parseLeafTable(columns: readonly string[], rows: readonly (readonly unknown[])[], source: string): LeafRow[] {
+  assertLeafColumns(columns, source);
+  return rows.map((row, i) => {
+    if (row.length !== columns.length) {
+      throw new DataLoadError("CSV_PARSE", `${source} row ${i + 1}: ${row.length} values for ${columns.length} columns`);
+    }
+    return toLeafRow(Object.fromEntries(columns.map((column, c) => [column, row[c]])), `${source} row ${i + 1}`);
+  });
+}
+
 /** Parses one CSV file into LeafRows. Errors name the file and the 1-based line. */
 export function parseLeafCsv(text: string, fileName: string): LeafRow[] {
   const result = Papa.parse<Record<string, string>>(text, {
@@ -20,10 +39,7 @@ export function parseLeafCsv(text: string, fileName: string): LeafRow[] {
     transformHeader: (header) => header.replace(/^\uFEFF/, "").trim(),
   });
 
-  const missing = findMissingColumns(result.meta.fields ?? []);
-  if (missing.length > 0) {
-    throw new DataLoadError("MISSING_COLUMNS", `${fileName}: missing columns ${missing.join(", ")}`);
-  }
+  assertLeafColumns(result.meta.fields ?? [], fileName);
   const [firstError] = result.errors;
   if (firstError) {
     const line = (firstError.row ?? 0) + HEADER_ROW_OFFSET;

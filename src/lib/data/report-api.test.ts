@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createReportHandler, type ReportApiDeps } from "./report-api";
 import { DataLoadError, type DataSource, type GameInfo, type LeafRow } from "./types";
 
-const TOKEN = "test-token-not-real";
+const MCP_TOKEN = "test-key-not-real";
 const GAME: GameInfo = {
   id: "slicemaster",
   name: "Slice Master",
@@ -13,7 +13,7 @@ const GAME: GameInfo = {
   insightId: 81523,
   files: [],
 };
-const CONFIGURED = { apiUrl: "https://databuckets.example.test/", token: TOKEN };
+const CONFIGURED = { mcpUrl: "https://databuckets.example.test/", mcpToken: MCP_TOKEN };
 const OK_QUERY = "game=slicemaster&from=20261129&to=20261217";
 
 function deps(overrides: Partial<ReportApiDeps> = {}, load: DataSource["load"] = async () => [] as LeafRow[]) {
@@ -39,9 +39,9 @@ const call = async (d: ReportApiDeps, query: string) => {
 
 describe("/api/report handler", () => {
   test.each([
-    [{ apiUrl: undefined, token: TOKEN }],
-    [{ apiUrl: CONFIGURED.apiUrl, token: "" }],
-    [{ apiUrl: undefined, token: undefined }],
+    [{ mcpUrl: undefined, mcpToken: MCP_TOKEN }],
+    [{ mcpUrl: CONFIGURED.mcpUrl, mcpToken: "" }],
+    [{ mcpUrl: undefined, mcpToken: undefined }],
   ])("returns 501 while Databuckets is not configured (%j)", async (env) => {
     const { deps: d, createSource } = deps({ readEnv: () => env });
 
@@ -92,6 +92,7 @@ describe("/api/report handler", () => {
   test.each([
     ["UNSUPPORTED", 501],
     ["UPSTREAM", 502],
+    ["RATE_LIMITED", 429],
     ["INVALID_VALUE", 502],
   ] as const)("maps %s from the source to HTTP %i", async (code, status) => {
     const { deps: d } = deps({}, async () => {
@@ -100,18 +101,18 @@ describe("/api/report handler", () => {
     expect((await call(d, OK_QUERY)).status).toBe(status);
   });
 
-  test("unexpected errors give a generic 500, are logged, and never echo the token", async () => {
+  test("unexpected errors give a generic 500, are logged, and never echo the MCP token", async () => {
     const { deps: d } = deps({}, async () => {
-      throw new Error(`kaboom with ${TOKEN}`);
+      throw new Error(`kaboom with ${MCP_TOKEN}`);
     });
 
     const { status, body } = await call(d, OK_QUERY);
 
     expect(status).toBe(500);
-    expect(JSON.stringify(body)).not.toContain(TOKEN);
+    expect(JSON.stringify(body)).not.toContain(MCP_TOKEN);
     expect(JSON.stringify(body)).not.toContain("kaboom");
     expect(d.log).toHaveBeenCalled();
-    expect(JSON.stringify(vi.mocked(d.log).mock.calls)).not.toContain(TOKEN);
+    expect(JSON.stringify(vi.mocked(d.log).mock.calls)).not.toContain(MCP_TOKEN);
   });
 
   test("responses are not cached", async () => {
