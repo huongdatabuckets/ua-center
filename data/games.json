@@ -1,0 +1,14 @@
+[
+  {
+    "id": "slicemaster",
+    "name": "Slice Master",
+    "bundle": "com.sg.slice.master.drop.fest.jam",
+    "platform": "android",
+    "publisher": "Super Game",
+    "insightId": 81523,
+    "files": [
+      "slicemaster_20261129_20261217.csv"
+    ],
+    "orgId": 10064
+  }
+]

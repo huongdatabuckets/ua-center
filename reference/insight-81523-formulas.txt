@@ -1,0 +1,164 @@
+eCPI_adnetwork => {"fx": "costs/ install_adnetwork"}
+eCPI_att => {"fx": "costs/ install_att"}
+IMP => {"fx": "1000* install_adnetwork/ impressions"}
+eCPM => {"fx": "1000*costs/ impressions"}
+CTI => {"fx": "100* install_adnetwork/ clicks"}
+CTR => {"fx": "100* clicks/ impressions"}
+eCPC => {"fx": "costs/ clicks"}
+LTV_D0 => {"fx": "( Ad_rev_D0+ IAP_rev_D0)/ install_att"}
+LTV_D1 => {"fx": "( Ad_rev_D1+ IAP_rev_D1)/ install_att"}
+LTV_D2 => {"fx": "( Ad_rev_D2+ IAP_rev_D2)/ install_att"}
+LTV_D3 => {"fx": "( Ad_rev_D3+ IAP_rev_D3)/ install_att"}
+LTV_D7 => {"fx": "( Ad_rev_D7+ IAP_rev_D7)/ install_att"}
+LTV_D14 => {"fx": "( Ad_rev_D14+ IAP_rev_D14)/ install_att"}
+LTV_D30 => {"fx": "( Ad_rev_D30+ IAP_rev_D30)/ install_att"}
+Ad_LTV_D0 => {"fx": " Ad_rev_D0/ install_att"}
+Ad_LTV_D1 => {"fx": " Ad_rev_D1/ install_att"}
+Ad_LTV_D2 => {"fx": " Ad_rev_D2/ install_att"}
+Ad_LTV_D3 => {"fx": " Ad_rev_D3/ install_att"}
+Ad_LTV_D7 => {"fx": " Ad_rev_D7/ install_att"}
+Ad_LTV_D14 => {"fx": " Ad_rev_D14/ install_att"}
+Ad_LTV_D30 => {"fx": " Ad_rev_D30/ install_att"}
+IAP_LTV_D0 => {"fx": " IAP_rev_D0/ install_att"}
+IAP_LTV_D1 => {"fx": " IAP_rev_D1/ install_att"}
+IAP_LTV_D2 => {"fx": " IAP_rev_D2/ install_att"}
+IAP_LTV_D3 => {"fx": " IAP_rev_D3/ install_att"}
+IAP_LTV_D7 => {"fx": " IAP_rev_D7/ install_att"}
+IAP_LTV_D14 => {"fx": " IAP_rev_D14/ install_att"}
+IAP_LTV_D30 => {"fx": " IAP_rev_D30/ install_att"}
+ROAS_D0 => {"fx": "100*( Ad_rev_D0+ IAP_rev_D0)/ costs"}
+ROAS_D1 => {"fx": "100*( Ad_rev_D1+ IAP_rev_D1)/ costs"}
+ROAS_D2 => {"fx": "100*( Ad_rev_D2+ IAP_rev_D2)/ costs"}
+ROAS_D3 => {"fx": "100*( Ad_rev_D3+ IAP_rev_D3)/ costs"}
+ROAS_D7 => {"fx": "100*( Ad_rev_D7+ IAP_rev_D7)/ costs"}
+ROAS_D14 => {"fx": "100*( Ad_rev_D14+ IAP_rev_D14)/ costs"}
+ROAS_D30 => {"fx": "100*( Ad_rev_D30+ IAP_rev_D30)/ costs"}
+Ad_ROAS_D0 => {"fx": "100* Ad_rev_D0/ costs"}
+Ad_ROAS_D1 => {"fx": "100* Ad_rev_D1/ costs"}
+Ad_ROAS_D2 => {"fx": "100* Ad_rev_D2/ costs"}
+Ad_ROAS_D3 => {"fx": "100* Ad_rev_D3/ costs"}
+Ad_ROAS_D7 => {"fx": "100* Ad_rev_D7/ costs"}
+Ad_ROAS_D14 => {"fx": "100* Ad_rev_D14/ costs"}
+Ad_ROAS_D30 => {"fx": "100* Ad_rev_D30/ costs"}
+IAP_ROAS_D0 => {"fx": "100* IAP_rev_D0/ costs"}
+IAP_ROAS_D1 => {"fx": "100* IAP_rev_D1/ costs"}
+IAP_ROAS_D2 => {"fx": "100* IAP_rev_D2/ costs"}
+IAP_ROAS_D3 => {"fx": "100* IAP_rev_D3/ costs"}
+IAP_ROAS_D7 => {"fx": "100* IAP_rev_D7/ costs"}
+IAP_ROAS_D14 => {"fx": "100* IAP_rev_D14/ costs"}
+IAP_ROAS_D30 => {"fx": "100* IAP_rev_D30/ costs"}
+RRate_D0 => {"fx": "100* users_D0/ install_att"}
+RRate_D1 => {"fx": "100* users_D1/ install_att"}
+RRate_D2 => {"fx": "100* users_D2/ install_att"}
+RRate_D3 => {"fx": "100* users_D3/ install_att"}
+RRate_D7 => {"fx": "100* users_D7/ install_att"}
+RRate_D14 => {"fx": "100* users_D14/ install_att"}
+RRate_D30 => {"fx": "100* users_D30/ install_att"}
+Paid_Rate => {"fx": "100* cohort_paid_users/ install_att"}
+ARPPU => {"fx": " acc_iap_rev/ cohort_paid_users"}
+IAP_RPDAU => {"fx": " iap_rev/ dau"}
+RPM => {"fx": "1000* ad_rev/ ad_cnt"}
+RPDAU => {"fx": " ad_rev/ dau"}
+IPDAU => {"fx": " ad_cnt/ dau"}
+Total_RPDAU => {"fx": "( ad_rev+ iap_rev)/ dau"}
+avg_session => {"fx": " session_total/ dau"}
+avg_playtime => {"fx": " time_total/ dau/ 60"}
+avg_session_length => {"fx": " time_total/ session_total"}
+Inter_IPDAU => {"fx": " inter_cnt/ dau"}
+Inter_RPM => {"fx": "1000* inter_rev/ inter_cnt"}
+Inter_RPDAU => {"fx": " inter_rev/ dau"}
+Reward_IPDAU => {"fx": " reward_cnt/ dau"}
+Reward_RPM => {"fx": "1000* reward_rev/ reward_cnt"}
+Reward_RPDAU => {"fx": " reward_rev/ dau"}
+Other_IPDAU => {"fx": " other_cnt/ dau"}
+Other_RPM => {"fx": "1000* other_rev/ other_cnt"}
+Other_RPDAU => {"fx": " other_rev/ dau"}
+
+## cost dataset STEP 4
+   network {}
+   campaign {}
+   country {}
+   date {}
+   costs {"aggregation": "Sum"}
+   impressions {"aggregation": "Sum"}
+   clicks {"aggregation": "Sum"}
+   installs {"aggregation": "Sum"}
+   _date {"aggregation": "Max"}
+   key_str {"advancedFx": {"script": "return tostring(network)..':'..tostring(campaign)..':'..tostring(country)..':'..string.format('%d',math.floor(_date))", "to_number": false}}
+  filters []
+
+## install_att dataset STEP 6
+   network {}
+   campaign {}
+   country {}
+   date {}
+   install_att {"aggregation": "Sum"}
+   _date {"aggregation": "Max"}
+   key_str {"advancedFx": {"script": "return tostring(network)..':'..tostring(campaign)..':'..tostring(country)..':'..string.format('%d',math.floor(_date))", "to_number": false}}
+  filters []
+
+## cohort dataset STEP 8
+   network {}
+   campaign {}
+   country {}
+   date {}
+   d0_ad {"aggregation": "Sum"}
+   d0_iap {"aggregation": "Sum"}
+   d0_u {"aggregation": "Sum"}
+   d1_ad {"aggregation": "Sum"}
+   d1_iap {"aggregation": "Sum"}
+   d1_u {"aggregation": "Sum"}
+   d2_ad {"aggregation": "Sum"}
+   d2_iap {"aggregation": "Sum"}
+   d2_u {"aggregation": "Sum"}
+   d3_ad {"aggregation": "Sum"}
+   d3_iap {"aggregation": "Sum"}
+   d3_u {"aggregation": "Sum"}
+   d7_ad {"aggregation": "Sum"}
+   d7_iap {"aggregation": "Sum"}
+   d7_u {"aggregation": "Sum"}
+   d14_ad {"aggregation": "Sum"}
+   d14_iap {"aggregation": "Sum"}
+   d14_u {"aggregation": "Sum"}
+   d30_ad {"aggregation": "Sum"}
+   d30_iap {"aggregation": "Sum"}
+   d30_u {"aggregation": "Sum"}
+   daily_ad_rev {"aggregation": "Sum"}
+   daily_iap_rev {"aggregation": "Sum"}
+   coh_age {}
+   _date {"aggregation": "Max"}
+   key_str {"advancedFx": {"script": "return tostring(network)..':'..tostring(campaign)..':'..tostring(country)..':'..string.format('%d',math.floor(_date))", "to_number": false}}
+  filters []
+
+## payers dataset STEP 11
+   network {}
+   campaign {}
+   country {}
+   date {}
+   cohort_paid_users {"aggregation": "Sum"}
+   _date {"aggregation": "Max"}
+   key_str {"advancedFx": {"script": "return tostring(network)..':'..tostring(campaign)..':'..tostring(country)..':'..string.format('%d',math.floor(_date))", "to_number": false}}
+  filters []
+
+## daily dataset STEP 13
+   network {}
+   campaign {}
+   country {}
+   date {}
+   dau {"aggregation": "Sum"}
+   session_total {"aggregation": "Sum"}
+   daily_paid_users {"aggregation": "Sum"}
+   iap_rev {"aggregation": "Sum"}
+   iap_cnt {"aggregation": "Sum"}
+   ad_rev {"aggregation": "Sum"}
+   ad_cnt {"aggregation": "Sum"}
+   inter_rev {"aggregation": "Sum"}
+   inter_cnt {"aggregation": "Sum"}
+   reward_rev {"aggregation": "Sum"}
+   reward_cnt {"aggregation": "Sum"}
+   other_rev {"aggregation": "Sum"}
+   other_cnt {"aggregation": "Sum"}
+   time_total {"aggregation": "Sum"}
+   _date {"aggregation": "Max"}
+   key_str {"advancedFx": {"script": "return tostring(network)..':'..tostring(campaign)..':'..tostring(country)..':'..string.format('%d',math.floor(_date))", "to_number": false}}
+  filters []
