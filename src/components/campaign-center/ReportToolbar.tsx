@@ -4,7 +4,7 @@
 // AI, Export CSV and Full screen are wired in step 7; until then they are shown disabled.
 import { DownloadOutlined, FullscreenOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Button, Segmented, Tooltip, Typography } from "antd";
-import { VIEW_IDS, VIEW_LABELS, type ViewId } from "@/config/views";
+import { VIEW_GROUPS, VIEW_IDS, VIEW_LABELS, viewOfGroups, type ViewId } from "@/config/views";
 import type { StatusFilter } from "@/lib/metrics/filters";
 import type { ReportView } from "@/lib/url-state/codec";
 import styles from "./campaign-center.module.css";
@@ -17,6 +17,7 @@ const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
 ];
 
 const COMING_SOON = "Coming soon";
+const NO_PRESET = "" as ViewId;
 
 function SoonButton({ label, icon, text }: { label: string; icon?: React.ReactNode; text?: string }) {
   return (
@@ -55,9 +56,10 @@ export function ReportToolbar({ view, refreshing, onViewChange, onRefresh }: Pro
         <Segmented<ViewId>
           size="small"
           aria-label="View"
-          value={view.view}
+          // Groups set by hand in the Columns panel match no preset: then no item is selected.
+          value={viewOfGroups(view.groups) ?? NO_PRESET}
           options={VIEW_IDS.map((id) => ({ value: id, label: VIEW_LABELS[id] }))}
-          onChange={(next) => onViewChange({ ...view, view: next })}
+          onChange={(next) => onViewChange({ ...view, groups: VIEW_GROUPS[next] })}
         />
         <SoonButton label="AI" text="✦ AI" />
         <SoonButton label="Export CSV" icon={<DownloadOutlined />} />

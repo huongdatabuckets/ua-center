@@ -99,6 +99,17 @@ Test viết trước:
 ## Bước 6. Bảng `components/report-grid/`
 ag-setup, theme, column-defs, group-agg, cells (GroupCell, NetworkIcon, MetricCell), headers/MetricHeader, cell-style (max cùng cấp cùng cha, có cache), sort (`postSortRows`), menu, ReportGrid (`ssr:false`), index (API hẹp). So ảnh `02` (đặt Row Groups giống ảnh), `05`, `09`, `13`, `17`, `19`.
 
+### Kết quả bước 6
+- Bảng ở `src/components/report-grid/`, phần còn lại của app chỉ dùng `index.tsx` (`next/dynamic`, `ssr:false`). `ag-setup.ts` chỉ đăng ký các module đang dùng thay cho `AllEnterpriseModule`; bản dev thêm `ValidationModule` để AG Grid báo module thiếu.
+- Số của nhóm và Total: `getGroupRowAgg` cộng accumulator của con (lá dùng `cachedLeaf`) rồi tính mọi chỉ số từ tổng (`grid-model.ts`). `aggData` để mỗi chỉ số dưới id của nó vì AG Grid sắp / lọc dòng nhóm bằng cách đọc thẳng `aggData[colId]`; accumulator nằm dưới một khoá symbol.
+- Tô ô: max của cột trong các dòng cùng cấp cùng cha, cache theo mảng `childrenAfterFilter`; Total không tô, in đậm. Dark mode dùng nền của theme và thanh xanh đậm (`DARK_PAINT`).
+- Cột nhóm: Network có vòng tròn chữ cái; Campaign xanh, chấm trạng thái, nút copy ("Copied"); Country cờ + "Tên (MÃ)"; Date "yyyy-mm-dd (Ddd)", cấp Date luôn mới nhất trên; cấp thấp nhất không có chevron, dòng lá không bao giờ hiện. Nút ⇄ mở thêm một cấp cho các nhóm đang thấy.
+- Header hai dòng (tiền tố nghiêng xám, tên + ? giải thích); panel Columns và menu dùng tên đầy đủ ("Ad Network Installs") để không trùng. Menu ⋮ theo Cost Center; side bar Columns + Filters; phân trang 50 (10/20/30/50/100).
+- URL thêm `groupBy` (khi Row Groups không khớp View có sẵn), `columns` (khi khác mẫu cột), `sort` (khi khác Cost giảm dần). Toolbar View đổi Row Groups; Row Groups tự đặt thì View không chọn mục nào (OPEN-QUESTIONS #21). Lọc metric áp ở cấp nhóm đầu tiên thật sự đang dùng.
+- Đang tải lại thì vẫn hiện bảng cũ với lớp "loading" thay vì nháy trống.
+- Đã xoá spike (`components/report-grid/spike`, `/dev/grid-spike`, `e2e/grid-spike.spec.ts`); các kiểm tra của nó chuyển sang `e2e/report-grid.spec.ts`, trừ export CSV (bước 7).
+- Ảnh 1920×1080 ở `artifacts/step6/`: `02-group-by-date` (so `02`), `expanded` (so `05`), `view-country` (so `09`), `network-level` (cấp Network, tô ô theo cột, so `18`/`19`; Total và phân trang nằm dưới mép màn hình, có test kiểm Total = tổng, ảnh so `13` để bước 7 khi có Full screen), `dark` (so `17`). Badge "Issues" góc trái dưới là của Next dev, đếm các dòng thông báo thiếu licence AG Grid (OPEN-QUESTIONS #1); bản build không có.
+
 ## Bước 7. Mini chart, Full screen, Export CSV, Refresh, AI drawer giả
 MiniChartPopover, export.ts, FullscreenFrame, AiDrawer. So ảnh `10`, `13`, `15`.
 

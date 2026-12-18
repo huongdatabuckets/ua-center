@@ -1,10 +1,10 @@
 // Leaf rows behind one report: dimension filters, campaign status and metric filters, in that order
 // (docs/SPEC.md "Filters", "Thanh công cụ"). Equals filters also go to DataSource.load so Phase 2 can push them
 // into the Databuckets query; the browser applies every filter again, so the result does not depend on that.
-import { VIEW_GROUPS, type ViewId } from "@/config/views";
 import { DIMENSION_COLUMNS } from "../data/columns";
 import type { LeafRow, LoadParams, Yyyymmdd } from "../data/types";
 import type { MetricContext } from "./accumulator";
+import type { GroupDimension } from "./aggregate";
 import { campaignKey, campaignStatuses, type CampaignStatus } from "./campaign-status";
 import { applyDimensionFilters, applyMetricFilters, type DimensionFilter, type MetricFilter, type StatusFilter } from "./filters";
 
@@ -26,7 +26,8 @@ export interface ReportRowsInput {
   readonly dimensionFilters: readonly DimensionFilter[];
   readonly metricFilters: readonly MetricFilter[];
   readonly status: StatusFilter;
-  readonly view: ViewId;
+  /** Top row-group level: metric filters keep whole groups of it. Undefined (no grouping) = each leaf alone. */
+  readonly topLevel: GroupDimension | undefined;
 }
 
 export interface ReportRows {
@@ -43,6 +44,9 @@ export function selectReportRows(input: ReportRowsInput): ReportRows {
     input.status === "all"
       ? byDimension
       : byDimension.filter((row) => statuses.get(campaignKey(row.network, row.campaign)) === input.status);
-  const topLevel = VIEW_GROUPS[input.view][0]!;
-  return { rows: applyMetricFilters(byStatus, topLevel, input.metricFilters, ctx), ctx, statuses };
+  const { topLevel, metricFilters } = input;
+  const rows = topLevel
+    ? applyMetricFilters(byStatus, topLevel, metricFilters, ctx)
+    : byStatus.filter((row) => applyMetricFilters([row], "date", metricFilters, ctx).length > 0);
+  return { rows, ctx, statuses };
 }

@@ -28,7 +28,7 @@ describe("toLoadParams", () => {
 
 describe("selectReportRows", () => {
   const LAST = 20261217;
-  const base = { storeFeePct: 0, lastDataDate: LAST, status: "all" as const, view: "default" as const, metricFilters: [], dimensionFilters: [] };
+  const base = { storeFeePct: 0, lastDataDate: LAST, status: "all" as const, topLevel: "network" as const, metricFilters: [], dimensionFilters: [] };
 
   test("applies not-equal dimension filters and builds the metric context", () => {
     const rows = [leaf({ country: "US" }), leaf({ country: "VN" })];
@@ -59,9 +59,17 @@ describe("selectReportRows", () => {
     const metricFilters = [{ metricId: "spend", min: 50, max: null }];
 
     const byNetwork = selectReportRows({ ...base, rangeRows: rows, allRows: rows, metricFilters });
-    const byCountry = selectReportRows({ ...base, rangeRows: rows, allRows: rows, metricFilters, view: "country" });
+    const byCountry = selectReportRows({ ...base, rangeRows: rows, allRows: rows, metricFilters, topLevel: "country" });
 
     expect(byNetwork.rows).toEqual(rows.slice(0, 2));
     expect(byCountry.rows).toEqual([rows[0], rows[2]]);
+  });
+
+  test("without grouping, metric filters test each leaf alone", () => {
+    const rows = [leaf({ country: "US", costs: 80 }), leaf({ country: "VN", costs: 30 })];
+
+    const result = selectReportRows({ ...base, rangeRows: rows, allRows: rows, topLevel: undefined, metricFilters: [{ metricId: "spend", min: 50, max: null }] });
+
+    expect(result.rows).toEqual([rows[0]]);
   });
 });

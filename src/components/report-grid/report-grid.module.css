@@ -1,0 +1,121 @@
+.groupCell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chevronSpace {
+  flex: none;
+  width: 20px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.campaign {
+  color: #1677ff;
+}
+
+.statusDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.copy {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: #8c8c8c;
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: #1677ff;
+}
+
+.networkIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1; /* the cell's 41px line height would push the letter out of the circle */
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 16px;
+}
+
+/* Words never break: the column grows to fit (autoSizeStrategy measures the header too). */
+.prefix,
+.name {
+  white-space: nowrap;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.prefix {
+  padding-right: 2px; /* room for the italic overhang */
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.help {
+  flex: none;
+  font-size: 12px;
+  opacity: 0.6;
+  cursor: help;
+}
+
+.expandAll {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

@@ -72,6 +72,7 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
   const [refreshCount, setRefreshCount] = useState(0);
   const loaded = useRangeRows(gameId, query, queryKey, refreshCount);
   const { view } = decoded;
+  const topLevel = view.groups[0];
 
   const result = useMemo((): ReportResult => {
     if (!query) return { status: "idle" };
@@ -87,10 +88,10 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
       dimensionFilters: query.dimensionFilters,
       metricFilters: query.metricFilters,
       status: view.status,
-      view: view.view,
+      topLevel,
     });
     return { status: "ready", report };
-  }, [query, gameData, loaded, view.status, view.view]);
+  }, [query, gameData, loaded, view.status, topLevel]);
 
   const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
 

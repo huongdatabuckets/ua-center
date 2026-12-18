@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cellPaint, siblingMax } from "./color";
+import { DARK_PAINT, cellPaint, siblingMax } from "./color";
 
 describe("cellPaint (reference/COSTCENTER-UI.md 'Tô màu ô')", () => {
   test("data bar fills value / max of the column among siblings", () => {
@@ -41,5 +41,14 @@ describe("siblingMax", () => {
     expect(siblingMax([3, null, 9, 1])).toBe(9);
     expect(siblingMax([null, 0])).toBeNull();
     expect(siblingMax([])).toBeNull();
+  });
+
+  test("uses the dark theme's bar colour and background", () => {
+    expect(cellPaint(5, 10, { kind: "bar" }, DARK_PAINT)).toEqual({
+      backgroundImage: "linear-gradient(to right, #1f3a56 50%, var(--ag-background-color) 0%)",
+    });
+    expect(cellPaint(5, 10, { kind: "heat", hue: 165 }, DARK_PAINT)).toEqual({
+      backgroundColor: "color-mix(in srgb, hsl(165, 65%, 45%) 50%, var(--ag-background-color))",
+    });
   });
 });

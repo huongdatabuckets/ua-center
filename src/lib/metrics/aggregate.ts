@@ -7,7 +7,8 @@ export type GroupDimension = "network" | "campaign" | "country" | "date";
 
 const cacheByContext = new WeakMap<MetricContext, WeakMap<LeafRow, Accumulator>>();
 
-function cachedLeaf(row: LeafRow, ctx: MetricContext): Accumulator {
+/** Accumulator of one leaf, built once per (row, ctx). The grid uses it for its own group sums. */
+export function cachedLeaf(row: LeafRow, ctx: MetricContext): Accumulator {
   let cache = cacheByContext.get(ctx);
   if (!cache) {
     cache = new WeakMap();

@@ -6,7 +6,9 @@ import {
   encodeBase64Json,
   encodeReportState,
   type ReportQuery,
+  type ReportView,
 } from "./codec";
+import { VIEW_GROUPS } from "@/config/views";
 
 const QUERY: ReportQuery = {
   templateId: "super",
@@ -48,7 +50,12 @@ describe("base64 JSON", () => {
 
 describe("encodeReportState / decodeReportState", () => {
   test("round-trips a full report state", () => {
-    const view = { status: "running", view: "country" } as const;
+    const view: ReportView = {
+      status: "running",
+      groups: VIEW_GROUPS.country,
+      columns: ["installs", "spend"],
+      sort: [{ colId: "installs", dir: "asc" }, { colId: "group", dir: "desc" }],
+    };
 
     const decoded = decodeReportState(encodeReportState(QUERY, view));
 
@@ -80,7 +87,7 @@ describe("encodeReportState / decodeReportState", () => {
   });
 
   test("encodes the view without a query", () => {
-    const params = encodeReportState(null, { status: "unknown", view: "default" });
+    const params = encodeReportState(null, { ...DEFAULT_VIEW, status: "unknown" });
     expect(params.toString()).toBe("campaign=unknown");
   });
 
@@ -132,6 +139,11 @@ describe("encodeReportState / decodeReportState", () => {
     ["template", "mine"],
     ["campaign", "paused"],
     ["view", "skan"],
+    ["groupBy", "network,adgroup"],
+    ["groupBy", "network,network"],
+    ["columns", "spend,bid"],
+    ["sort", "spend:up"],
+    ["sort", "nope:asc"],
   ])("%s=%s falls back to the default with an issue", (name, value) => {
     const decoded = decodeReportState(withParam(name, value));
 
@@ -140,5 +152,26 @@ describe("encodeReportState / decodeReportState", () => {
     expect(decoded.query?.storeFeePct).toBe(name === "storeFee" ? 0 : QUERY.storeFeePct);
     expect(decoded.query?.templateId).toBe("super");
     expect(decoded.view).toEqual(DEFAULT_VIEW);
+  });
+
+  test("a preset grouping is written as view, any other grouping as groupBy", () => {
+    const country = encodeReportState(null, { ...DEFAULT_VIEW, groups: VIEW_GROUPS.country });
+    const custom = encodeReportState(null, { ...DEFAULT_VIEW, groups: ["date", "network"] });
+    const none = encodeReportState(null, { ...DEFAULT_VIEW, groups: [] });
+
+    expect(country.toString()).toBe("view=country");
+    expect(custom.toString()).toBe("groupBy=date%2Cnetwork");
+    expect(decodeReportState(custom).view.groups).toEqual(["date", "network"]);
+    expect(decodeReportState(none).view.groups).toEqual([]);
+  });
+
+  test("groupBy wins over view when a link has both", () => {
+    const params = new URLSearchParams({ view: "country", groupBy: "date" });
+    expect(decodeReportState(params).view.groups).toEqual(["date"]);
+  });
+
+  test("an empty sort and an empty column list survive the round trip", () => {
+    const view: ReportView = { ...DEFAULT_VIEW, columns: [], sort: [] };
+    expect(decodeReportState(encodeReportState(null, view)).view).toEqual(view);
   });
 });

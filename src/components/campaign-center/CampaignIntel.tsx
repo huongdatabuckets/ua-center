@@ -1,28 +1,55 @@
 "use client";
 
-// Campaign Intel tab: form, toolbar and the report area. Step 6 puts the grid where ReportPlaceholder is.
-import { Alert, Card, Empty, Spin, Typography } from "antd";
+// Campaign Intel tab: form, toolbar and the report table.
+import { Alert, Card, Spin } from "antd";
 import Link from "next/link";
-import { VIEW_GROUPS } from "@/config/views";
-import { groupRowsBy, type GroupDimension } from "@/lib/metrics/aggregate";
+import { useCallback, useMemo, useState } from "react";
+import { ReportGrid } from "@/components/report-grid";
+import { AVAILABLE_METRICS } from "@/config/metrics";
+import { DEFAULT_TEMPLATE, TEMPLATES, templateMetrics } from "@/config/templates";
+import type { GroupDimension } from "@/lib/metrics/aggregate";
+import type { ReportRows } from "@/lib/metrics/report-rows";
+import type { ReportQuery, SortItem } from "@/lib/url-state/codec";
 import { ReportForm } from "./ReportForm";
 import { ReportToolbar } from "./ReportToolbar";
 import { useGameData } from "./useGameData";
-import { useReportState, type ReportResult } from "./useReportState";
+import { useReportState, type ReportResult, type ReportState } from "./useReportState";
 
-function ReportPlaceholder({ result, topLevel }: { result: ReportResult; topLevel: GroupDimension }) {
-  if (result.status === "loading") return <Spin style={{ display: "block", padding: 48 }} />;
+/** Keeps showing the last finished report while a new one loads, so the table does not flash empty. */
+function useLastReport(result: ReportResult): ReportRows | null {
+  const [last, setLast] = useState<ReportRows | null>(null);
+  const current = result.status === "ready" ? result.report : null;
+  if (current && current !== last) setLast(current);
+  return current ?? (result.status === "loading" ? last : null);
+}
+
+const templateIdsOf = (query: ReportQuery) =>
+  templateMetrics(TEMPLATES.find((t) => t.id === query.templateId) ?? DEFAULT_TEMPLATE).map((m) => m.id);
+
+function ReportArea({ state, query }: { state: ReportState; query: ReportQuery }) {
+  const { result, view, setView } = state;
+  const report = useLastReport(result);
+  const templateIds = useMemo(() => templateIdsOf(query), [query]);
+  const onGroupsChange = useCallback((groups: GroupDimension[]) => setView({ ...view, groups }), [view, setView]);
+  const onColumnsChange = useCallback((columns: string[] | null) => setView({ ...view, columns }), [view, setView]);
+  const onSortChange = useCallback((sort: SortItem[]) => setView({ ...view, sort }), [view, setView]);
+
   if (result.status === "error") return <Alert type="error" showIcon message="The report could not run" description={result.message} />;
-  if (result.status !== "ready") return null;
-  const { rows } = result.report;
-  const groups = groupRowsBy(rows, topLevel).size;
+  if (!report) return <Spin style={{ display: "block", padding: 48 }} />;
   return (
-    <Empty
-      description={
-        <Typography.Text type="secondary" data-testid="report-summary" data-rows={rows.length}>
-          {`${rows.length.toLocaleString("en-US")} rows · ${groups.toLocaleString("en-US")} ${topLevel} groups. The table is being built.`}
-        </Typography.Text>
-      }
+    <ReportGrid
+      rows={report.rows}
+      ctx={report.ctx}
+      statuses={report.statuses}
+      metrics={AVAILABLE_METRICS}
+      templateIds={templateIds}
+      groups={view.groups}
+      columns={view.columns}
+      sort={view.sort}
+      loading={result.status === "loading"}
+      onGroupsChange={onGroupsChange}
+      onColumnsChange={onColumnsChange}
+      onSortChange={onSortChange}
     />
   );
 }
@@ -72,7 +99,7 @@ export function CampaignIntel({ gameId }: { gameId: string }) {
             onViewChange={state.setView}
             onRefresh={state.refresh}
           />
-          <ReportPlaceholder result={state.result} topLevel={VIEW_GROUPS[state.view.view][0]!} />
+          <ReportArea state={state} query={state.query} />
         </>
       )}
     </Card>

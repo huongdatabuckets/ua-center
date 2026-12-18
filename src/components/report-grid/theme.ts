@@ -1,11 +1,11 @@
-import { themeQuartz } from "ag-grid-community";
+import { colorSchemeDark, themeQuartz } from "ag-grid-community";
+import type { ThemeMode } from "@/components/layout/theme-mode";
 
-/** Quartz theme with Cost Center measurements (reference/COSTCENTER-UI.md, "Bảng"). Dark variant comes in step 6. */
-export const reportGridTheme = themeQuartz.withParams({
+/** Cost Center measurements (reference/COSTCENTER-UI.md, "Bảng"). */
+const SIZES = {
   fontFamily: "var(--font-table)",
   fontSize: 14,
   headerFontWeight: 500,
-  foregroundColor: "#181d1f",
   accentColor: "#2196f3",
   rowHeight: 41,
   headerHeight: 48,
@@ -13,4 +13,9 @@ export const reportGridTheme = themeQuartz.withParams({
   rowGroupIndentSize: 14,
   wrapperBorderRadius: 8,
   sideBarPanelWidth: 250,
-});
+} as const;
+
+const LIGHT = themeQuartz.withParams({ ...SIZES, foregroundColor: "#181d1f" });
+const DARK = themeQuartz.withPart(colorSchemeDark).withParams(SIZES);
+
+export const gridThemeFor = (mode: ThemeMode) => (mode === "dark" ? DARK : LIGHT);

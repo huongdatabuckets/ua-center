@@ -24,3 +24,5 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | 18 | Cột định dạng 2 số lẻ (IPM, IPDAU, Sessions, Play Time) và phần trăm: Cost Center luôn hiện 2 số lẻ (`12.30`) hay tối đa 2 (`12.3`)? Ảnh có `100%` nên đang theo "tối đa 2" | Tối đa 2 số lẻ, bỏ số 0 cuối | So ảnh |
 | 19 | Lọc metric áp trước hay sau lọc trạng thái campaign (toolbar)? | Sau: lọc dimension → trạng thái → metric, nên "Running" + "Cost ≥ 100" giữ network có tổng Cost của các campaign đang chạy ≥ 100 | User |
 | 20 | Link chia sẻ khi dữ liệu nạp bằng "Load CSV" (chỉ trong phiên) | Người mở link chỉ thấy số nếu có cùng CSV trong `data/`; Phase 2 hết vấn đề khi đọc Databuckets live | User |
+| 21 | Ảnh `02` nhóm Date › Network › Campaign › Country mà View vẫn sáng "Default". Khi Row Groups được đổi tay, View của Cost Center giữ mục cũ hay bỏ chọn? | Bỏ chọn (không mục nào sáng), URL ghi `groupBy=…`; bấm Default / Country thì về nhóm có sẵn | So ảnh |
+| 22 | Cách tô ô ở dark mode (ảnh `17`): màu thanh và cách pha heatmap với nền tối | Thanh `#1f3a56`; heatmap pha với nền của theme. Chỉnh khi có ảnh rõ hơn | So ảnh |

@@ -6,7 +6,8 @@ import type { Yyyymmdd } from "@/lib/data/types";
 import { daysBetween, parseYyyymmdd, toUtcIso } from "@/lib/data/yyyymmdd";
 import { METRIC_BY_ID } from "@/config/metrics";
 import { DEFAULT_TEMPLATE, TEMPLATES } from "@/config/templates";
-import { VIEW_IDS, type ViewId } from "@/config/views";
+import { GROUP_DIMENSIONS, VIEW_GROUPS, VIEW_IDS, viewOfGroups } from "@/config/views";
+import type { GroupDimension } from "@/lib/metrics/aggregate";
 import type { DimensionFilter, MetricFilter, StatusFilter } from "@/lib/metrics/filters";
 
 /** What "Run Report" computes. Changing it needs another Run. */
@@ -19,10 +20,20 @@ export interface ReportQuery {
   readonly metricFilters: readonly MetricFilter[];
 }
 
-/** Toolbar choices: they apply at once, without Run. */
+/** Sort of one column; "group" is the grouping column. */
+export interface SortItem {
+  readonly colId: string;
+  readonly dir: "asc" | "desc";
+}
+
+/** Toolbar and table choices: they apply at once, without Run. */
 export interface ReportView {
   readonly status: StatusFilter;
-  readonly view: ViewId;
+  /** Row groups, top level first. The View preset is whichever one matches (viewOfGroups). */
+  readonly groups: readonly GroupDimension[];
+  /** Shown metric columns in order; null = the template's columns. */
+  readonly columns: readonly string[] | null;
+  readonly sort: readonly SortItem[];
 }
 
 export interface DecodedReportState {
@@ -32,7 +43,9 @@ export interface DecodedReportState {
   readonly issues: readonly string[];
 }
 
-export const DEFAULT_VIEW: ReportView = { status: "all", view: "default" };
+export const GROUP_SORT_ID = "group";
+export const DEFAULT_SORT: readonly SortItem[] = [{ colId: "spend", dir: "desc" }];
+export const DEFAULT_VIEW: ReportView = { status: "all", groups: VIEW_GROUPS.default, columns: null, sort: DEFAULT_SORT };
 
 const PARAM = {
   template: "template",
@@ -42,6 +55,9 @@ const PARAM = {
   metricFilters: "metricsFilters",
   status: "campaign",
   view: "view",
+  groups: "groupBy",
+  columns: "columns",
+  sort: "sort",
 } as const;
 
 const STATUSES: readonly StatusFilter[] = ["all", "running", "notRunning", "unknown"];
@@ -129,6 +145,29 @@ function readStoreFee(text: string): number {
   return fee;
 }
 
+/** Comma list; "" is the empty list. Each item is checked by `parse`; duplicates are refused. */
+function readCommaList<T>(text: string, parse: (item: string) => T, max: number): T[] {
+  const items = text === "" ? [] : text.split(",");
+  if (items.length > max) throw new InvalidParam(`at most ${max} items`);
+  if (new Set(items).size !== items.length) throw new InvalidParam("lists an item twice");
+  return items.map(parse);
+}
+
+const readGroup = (item: string): GroupDimension => readOneOf(item, GROUP_DIMENSIONS);
+
+function readColumn(item: string): string {
+  if (!METRIC_BY_ID.get(item)?.available) throw new InvalidParam(`unknown column "${item}"`);
+  return item;
+}
+
+function readSortItem(item: string): SortItem {
+  const [colId = "", dir = ""] = item.split(":");
+  if (colId !== GROUP_SORT_ID) readColumn(colId);
+  return { colId, dir: readOneOf(dir, ["asc", "desc"] as const) };
+}
+
+const encodeSort = (sort: readonly SortItem[]) => sort.map((s) => `${s.colId}:${s.dir}`).join(",");
+
 function readOneOf<T extends string>(text: string, allowed: readonly T[]): T {
   if (!allowed.includes(text as T)) throw new InvalidParam(`must be one of ${allowed.join(", ")}`);
   return text as T;
@@ -153,9 +192,12 @@ export function decodeReportState(params: URLSearchParams): DecodedReportState {
   const storeFeePct = read(PARAM.storeFee, readStoreFee, 0);
   const dimensionFilters = read(PARAM.dimensionFilters, (text) => readList(decodeBase64Json(text)).map(readDimensionFilter), []);
   const metricFilters = read(PARAM.metricFilters, (text) => readList(decodeBase64Json(text)).map(readMetricFilter), []);
+  const preset = read(PARAM.view, (text) => readOneOf(text, VIEW_IDS), "default");
   const view: ReportView = {
     status: read(PARAM.status, (text) => readOneOf(text, STATUSES), DEFAULT_VIEW.status),
-    view: read(PARAM.view, (text) => readOneOf(text, VIEW_IDS), DEFAULT_VIEW.view),
+    groups: read(PARAM.groups, (text) => readCommaList(text, readGroup, GROUP_DIMENSIONS.length), VIEW_GROUPS[preset]),
+    columns: read(PARAM.columns, (text) => readCommaList(text, readColumn, METRIC_BY_ID.size), null),
+    sort: read(PARAM.sort, (text) => readCommaList(text, readSortItem, METRIC_BY_ID.size + 1), DEFAULT_SORT),
   };
 
   const query = range && { templateId, ...range, storeFeePct, dimensionFilters, metricFilters };
@@ -178,6 +220,11 @@ export function encodeReportState(query: ReportQuery | null, view: ReportView, b
     set(PARAM.metricFilters, encodeBase64Json(query.metricFilters), query.metricFilters.length === 0);
   }
   set(PARAM.status, view.status, view.status === DEFAULT_VIEW.status);
-  set(PARAM.view, view.view, view.view === DEFAULT_VIEW.view);
+  const preset = viewOfGroups(view.groups);
+  if (preset) set(PARAM.view, preset, preset === "default");
+  else params.set(PARAM.groups, view.groups.join(","));
+  if (view.columns) params.set(PARAM.columns, view.columns.join(","));
+  const sort = encodeSort(view.sort);
+  set(PARAM.sort, sort, sort === encodeSort(DEFAULT_SORT));
   return params;
 }

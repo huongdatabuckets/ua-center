@@ -8,7 +8,15 @@ export interface CellPaint {
   readonly color?: string;
 }
 
-const BAR_COLOR = "#dbedfa";
+/** Colours under and inside painted cells; the grid picks the pair for its theme. */
+export interface PaintColors {
+  readonly background: string;
+  readonly bar: string;
+}
+
+export const LIGHT_PAINT: PaintColors = { background: "white", bar: "#dbedfa" };
+/** Dark theme: the grid's own background, and a dark blue bar so light text stays readable (reference 17). */
+export const DARK_PAINT: PaintColors = { background: "var(--ag-background-color)", bar: "#1f3a56" };
 const HEAT_SATURATION = "65%";
 const HEAT_LIGHTNESS = "45%";
 /** From this share of the max, heatmap text turns white (OPEN-QUESTIONS #7). */
@@ -22,12 +30,17 @@ export function siblingMax(values: readonly (number | null)[]): number | null {
   return max > 0 ? max : null;
 }
 
-export function cellPaint(value: number | null, max: number | null, paint: MetricPaint): CellPaint | null {
+export function cellPaint(
+  value: number | null,
+  max: number | null,
+  paint: MetricPaint,
+  { background, bar }: PaintColors = LIGHT_PAINT,
+): CellPaint | null {
   if (paint.kind === "none" || value === null || max === null || value <= 0 || max <= 0) return null;
   const pct = Math.min(PERCENT, (value / max) * PERCENT);
   if (paint.kind === "bar") {
-    return { backgroundImage: `linear-gradient(to right, ${BAR_COLOR} ${pctText(pct)}, white 0%)` };
+    return { backgroundImage: `linear-gradient(to right, ${bar} ${pctText(pct)}, ${background} 0%)` };
   }
-  const backgroundColor = `color-mix(in srgb, hsl(${paint.hue}, ${HEAT_SATURATION}, ${HEAT_LIGHTNESS}) ${pctText(pct)}, white)`;
+  const backgroundColor = `color-mix(in srgb, hsl(${paint.hue}, ${HEAT_SATURATION}, ${HEAT_LIGHTNESS}) ${pctText(pct)}, ${background})`;
   return pct >= WHITE_TEXT_FROM_PCT ? { backgroundColor, color: "white" } : { backgroundColor };
 }

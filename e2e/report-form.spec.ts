@@ -1,47 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { makeSyntheticLeaves, toCsv, type SyntheticLeaf } from "../tests/fixtures/synthetic.ts";
+import { CAMPAIGN_CENTER, groupCells, inDefaultRange, openWithUploadedCsv, pick } from "./helpers";
 
-const CAMPAIGN_CENTER = "/apps/slicemaster/campaign-center";
-const LAST_DATE = 20261217;
 const SHOTS = "artifacts/step5";
-
-// AL_VN spends nothing on the last day, so it is "Not running"; the other campaigns are "Running".
-const LEAVES: SyntheticLeaf[] = makeSyntheticLeaves({
-  seed: 5,
-  lastDate: LAST_DATE,
-  days: 12,
-  networks: [
-    { network: "applovin", campaigns: ["AL_US", "AL_VN"] },
-    { network: "unity", campaigns: ["UN_ALL"] },
-  ],
-  countries: ["US", "VN"],
-}).map((row) => (row.campaign === "AL_VN" && row.date === LAST_DATE ? { ...row, costs: 0 } : row));
-
-const DEFAULT_FROM = 20261210;
-const inDefaultRange = LEAVES.filter((r) => Number(r.date) >= DEFAULT_FROM && Number(r.date) <= LAST_DATE);
-
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-async function openWithUploadedCsv(page: Page) {
-  await page.goto("/");
-  await page.getByTestId("game-card-slicemaster").locator('input[type="file"]').setInputFiles({
-    name: "slicemaster.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(toCsv(LEAVES)),
-  });
-  await expect(page.getByText(/rows loaded for Slice Master/)).toBeVisible();
-  // Client-side navigation keeps the uploaded CSV, which lives in memory for the session.
-  await page.getByTestId("game-card-slicemaster").getByText("Slice Master").click();
-  await expect(page).toHaveURL(CAMPAIGN_CENTER);
-}
-
-async function pick(page: Page, label: string, option: string) {
-  // Click the select box itself: once it has a value, the shown value covers the search input.
-  await page.locator(".ant-select").filter({ has: page.getByLabel(label, { exact: true }) }).last().click();
-  await page.locator(`.ant-select-dropdown:visible .ant-select-item-option[title="${option}"]`).click();
-}
-
-const summary = (page: Page) => page.getByTestId("report-summary");
+const summary = (page: Page) => page.getByTestId("report-grid");
 
 test("without data the form says where to get the CSV and cannot run", async ({ page }) => {
   await page.goto(CAMPAIGN_CENTER);
@@ -87,6 +50,7 @@ test("a shared link fills the form and the toolbar", async ({ page }) => {
 });
 
 test("Run Report, filters, toolbar and Back all follow the URL", async ({ page }) => {
+  test.slow(); // the longest flow: several runs and navigations on a dev server shared by parallel workers
   await openWithUploadedCsv(page);
 
   // Default range: the last 8 days with data.
@@ -97,7 +61,7 @@ test("Run Report, filters, toolbar and Back all follow the URL", async ({ page }
   await page.getByRole("button", { name: "Run Report" }).click();
   await expect(page).toHaveURL(/dateRange=/);
   await expect(summary(page)).toHaveAttribute("data-rows", String(inDefaultRange.length));
-  await expect(summary(page)).toContainText("2 network groups");
+  await expect(groupCells(page, 0)).toHaveCount(2);
   await page.screenshot({ path: `${SHOTS}/after-run.png` });
 
   // A not-equal filter runs only after Run Report.
@@ -114,7 +78,7 @@ test("Run Report, filters, toolbar and Back all follow the URL", async ({ page }
   // Toolbar choices apply at once.
   await page.getByTestId("report-toolbar").getByText("Country", { exact: true }).click();
   await expect(page).toHaveURL(/view=country/);
-  await expect(summary(page)).toContainText("2 country groups");
+  await expect(groupCells(page, 0)).toHaveCount(2);
   await page.getByTestId("report-toolbar").getByText("Not running", { exact: true }).click();
   await expect(page).toHaveURL(/campaign=notRunning/);
   await expect(summary(page)).toHaveAttribute("data-rows", String(withoutUnity.filter((r) => r.campaign === "AL_VN").length));
