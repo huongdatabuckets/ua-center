@@ -16,3 +16,12 @@ test("tables use IBM Plex Sans", async ({ page }) => {
 
   expect(fontVar).toMatch(/IBM Plex Sans/);
 });
+
+test("/api/report answers 501 while Databuckets is not configured", async ({ request }) => {
+  test.skip(Boolean(process.env.DATABUCKETS_TOKEN), "Databuckets is configured in this environment");
+
+  const response = await request.get("/api/report?game=slicemaster&from=20261129&to=20261217");
+
+  expect(response.status()).toBe(501);
+  expect(await response.json()).toEqual({ success: false, data: null, error: expect.any(String) });
+});

@@ -1,0 +1,122 @@
+import { describe, expect, test, vi } from "vitest";
+import { createReportHandler, type ReportApiDeps } from "./report-api";
+import { DataLoadError, type DataSource, type GameInfo, type LeafRow } from "./types";
+
+const TOKEN = "test-token-not-real";
+const GAME: GameInfo = {
+  id: "slicemaster",
+  name: "Slice Master",
+  bundle: "com.sg.slice.master.drop.fest.jam",
+  platform: "android",
+  publisher: "Super Game",
+  orgId: 10064,
+  insightId: 81523,
+  files: [],
+};
+const CONFIGURED = { apiUrl: "https://databuckets.example.test/", token: TOKEN };
+const OK_QUERY = "game=slicemaster&from=20261129&to=20261217";
+
+function deps(overrides: Partial<ReportApiDeps> = {}, load: DataSource["load"] = async () => [] as LeafRow[]) {
+  const source: DataSource = { listGames: async () => [GAME], load: vi.fn(load) };
+  const createSource = vi.fn(() => source);
+  return {
+    source,
+    createSource,
+    deps: {
+      readEnv: () => CONFIGURED,
+      loadGames: async () => [GAME],
+      createSource,
+      log: vi.fn(),
+      ...overrides,
+    } satisfies ReportApiDeps,
+  };
+}
+
+const call = async (d: ReportApiDeps, query: string) => {
+  const response = await createReportHandler(d)(new Request(`http://localhost/api/report?${query}`));
+  return { status: response.status, body: (await response.json()) as { success: boolean; data: unknown; error: string | null } };
+};
+
+describe("/api/report handler", () => {
+  test.each([
+    [{ apiUrl: undefined, token: TOKEN }],
+    [{ apiUrl: CONFIGURED.apiUrl, token: "" }],
+    [{ apiUrl: undefined, token: undefined }],
+  ])("returns 501 while Databuckets is not configured (%j)", async (env) => {
+    const { deps: d, createSource } = deps({ readEnv: () => env });
+
+    const { status, body } = await call(d, OK_QUERY);
+
+    expect(status).toBe(501);
+    expect(body).toEqual({ success: false, data: null, error: expect.stringMatching(/not configured/i) });
+    expect(createSource).not.toHaveBeenCalled();
+  });
+
+  test("returns the leaf rows in the success envelope", async () => {
+    const { deps: d, source } = deps();
+
+    const { status, body } = await call(d, `${OK_QUERY}&network=applovin&network=unity&country=US`);
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ success: true, data: [], error: null });
+    expect(source.load).toHaveBeenCalledWith("slicemaster", {
+      from: 20261129,
+      to: 20261217,
+      network: ["applovin", "unity"],
+      campaign: [],
+      country: ["US"],
+    });
+  });
+
+  test.each([
+    ["game missing", "from=20261129&to=20261217"],
+    ["bad game id", "game=../etc&from=20261129&to=20261217"],
+    ["bad date", "game=slicemaster&from=2026-11-29&to=20261217"],
+    ["from after to", "game=slicemaster&from=20261217&to=20261129"],
+    ["range too long", "game=slicemaster&from=20250101&to=20261217"],
+    ["too many filter values", `${OK_QUERY}&${Array.from({ length: 201 }, (_, i) => `network=n${i}`).join("&")}`],
+    ["filter value too long", `${OK_QUERY}&campaign=${"x".repeat(257)}`],
+  ])("returns 400 for %s", async (_label, query) => {
+    const { deps: d } = deps();
+    const { status, body } = await call(d, query);
+
+    expect(status).toBe(400);
+    expect(body.success).toBe(false);
+  });
+
+  test("returns 404 for an unknown game", async () => {
+    const { deps: d } = deps();
+    expect((await call(d, "game=unknown&from=20261129&to=20261217")).status).toBe(404);
+  });
+
+  test.each([
+    ["UNSUPPORTED", 501],
+    ["UPSTREAM", 502],
+    ["INVALID_VALUE", 502],
+  ] as const)("maps %s from the source to HTTP %i", async (code, status) => {
+    const { deps: d } = deps({}, async () => {
+      throw new DataLoadError(code, `failure ${code}`);
+    });
+    expect((await call(d, OK_QUERY)).status).toBe(status);
+  });
+
+  test("unexpected errors give a generic 500, are logged, and never echo the token", async () => {
+    const { deps: d } = deps({}, async () => {
+      throw new Error(`kaboom with ${TOKEN}`);
+    });
+
+    const { status, body } = await call(d, OK_QUERY);
+
+    expect(status).toBe(500);
+    expect(JSON.stringify(body)).not.toContain(TOKEN);
+    expect(JSON.stringify(body)).not.toContain("kaboom");
+    expect(d.log).toHaveBeenCalled();
+    expect(JSON.stringify(vi.mocked(d.log).mock.calls)).not.toContain(TOKEN);
+  });
+
+  test("responses are not cached", async () => {
+    const { deps: d } = deps();
+    const response = await createReportHandler(d)(new Request(`http://localhost/api/report?${OK_QUERY}`));
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+});

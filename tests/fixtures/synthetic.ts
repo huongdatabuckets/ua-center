@@ -2,20 +2,10 @@
 // Never show these on a real page. Columns follow docs/DATA.md "Cột bảng lá".
 import Papa from "papaparse";
 
-export const COHORT_MILESTONES = [0, 1, 2, 3, 7, 14, 30] as const;
+// Column names come from the app's own list so the fixture cannot drift from what toLeafRow expects.
+import { COHORT_MILESTONES, LEAF_COLUMNS } from "../../src/lib/data/columns.ts";
 
-const COHORT_COLUMNS = COHORT_MILESTONES.flatMap((n) => [`Ad_rev_D${n}`, `IAP_rev_D${n}`, `users_D${n}`]);
-
-export const LEAF_COLUMNS = [
-  "network", "campaign", "country", "date",
-  "costs", "install_adnetwork", "install_att", "impressions", "clicks",
-  ...COHORT_COLUMNS,
-  "acc_ad_rev", "acc_iap_rev", "cohort_paid_users",
-  "dau", "session_total", "time_total", "ad_rev", "ad_cnt",
-  "inter_rev", "inter_cnt", "reward_rev", "reward_cnt", "other_rev", "other_cnt",
-  "iap_rev", "iap_cnt", "daily_paid_users",
-  "cohort_age",
-] as const;
+export { COHORT_MILESTONES, LEAF_COLUMNS };
 
 export type SyntheticLeaf = Record<string, string | number>;
 

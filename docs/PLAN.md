@@ -50,6 +50,14 @@ Test viết trước:
 - `bindVariables`: đúng các mốc ngày (qua cuối tháng / cuối năm), lọc rỗng = tất cả, không sửa object gốc.
 - Route: 501 khi chưa cấu hình; 400 khi tham số sai; token không bao giờ có trong response.
 
+### Kết quả bước 2
+- Đã đọc insight 81523 (get_insight, chỉ đọc). Tên cột bước cuối khớp đúng `DATA.md` (`cohort_age`, `Ad_rev_Dn`, `IAP_rev_Dn`, `users_Dn`…), nên **bỏ bảng alias**; file đổi tên thành `columns.ts`. Cột tỉ lệ (`LTV_Dn`, `ROAS_Dn`…) và `date_cnt` bị bỏ qua khi đọc.
+- Định dạng biến thật: `Install Range` = DoubleNumbers `number_values` [from, to]; `Install Time` / `Cohort Time` = TimeRange `time_range.absolute` ISO nửa đêm UTC; Network / Campaign / Country = MultipleStrings `string_values` (rỗng = tất cả); `Store fee %` = SingleNumber `number_values`. Insight đang có `start_time_fx` / `end_time_fx` tự tính từ Install Range; `bindVariables` ghi giá trị tuyệt đối và để fx = null.
+- `cohort_age` trống → `null` (OPEN-QUESTIONS #17); ô số trống → 0.
+- Chưa làm cache QueryModel theo `modified_date` (chưa có người dùng thật của DatabucketsSource).
+- `parseGamesJson` chuyển sang `scripts/games-schema.mjs` (không phụ thuộc Node) để `copy-data.mjs`, CSV source và route dùng chung.
+- Handler tách khỏi route (`src/lib/data/report-api.ts`) để test; route chỉ nối env, `data/games.json`, client.
+
 ## Bước 3. Metrics `src/lib/metrics/` + `src/config/` (TDD)
 - `config/metrics.ts` (registry đủ cột, kể cả các cột `available:false`), `config/templates.ts` ("Super"), `config/networks.ts`, `config/games.ts`.
 - `accumulator.ts`, `derive.ts`, `aggregate.ts`, `campaign-status.ts`, `filters.ts` (dimension equals / not equal, metric ở cấp cao nhất, trạng thái; nhiều dòng = AND), `daily-series.ts`, `format.ts`, `color.ts`, `dimension-labels.ts`.

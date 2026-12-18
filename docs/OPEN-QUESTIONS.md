@@ -20,3 +20,4 @@ Claude Code: gặp điều gì spec chưa nói rõ thì ghi thêm vào đây, l�
 | 14 | Nút "Nạp CSV" (`DATA.md`) chưa có chỗ trong SPEC | Đặt trên trang All Apps | User |
 | 15 | Dòng Date trên Cost Center có icon xanh (log hoạt động ngày đó) | Phase 1 bỏ | User |
 | 16 | Biến Network / Campaign / Country của insight nhận nhiều giá trị theo định dạng nào (Phase 2)? | `LoadParams` nhận mảng; CSV lọc tại chỗ; `bindVariables` để chỗ đổi định dạng khi team Databuckets xác nhận | Team Databuckets |
+| 17 | Dòng lá có cost nhưng `cohort_age` trống (insight lấy Min `coh_age`, dòng không có cohort thì rỗng): đếm vào mẫu số mốc Dn thế nào? | `toLeafRow` giữ `null`; bước 3 tính tuổi từ `date` so với ngày dữ liệu cuối cho dòng này. Kiểm lại khi có CSV thật | User |
