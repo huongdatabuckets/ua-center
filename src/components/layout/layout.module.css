@@ -1,0 +1,132 @@
+/* Shell sizes from reference/COSTCENTER-UI.md "Token giao diện" (sider 210px, header 64px). */
+.sider {
+  position: fixed !important;
+  inset: 0 auto 0 0;
+  height: 100vh;
+  z-index: 20;
+}
+
+.siderInner {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 16px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.divider {
+  margin: 0 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.allApps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 18px;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.allApps:hover {
+  color: #fff;
+}
+
+.game {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px 8px 6px;
+  color: #fff;
+}
+
+.gameIcon {
+  position: relative;
+  flex: none;
+}
+
+.platformBadge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #001529;
+  background: #52c41a;
+  color: #fff;
+  font-size: 10px;
+}
+
+.gameName {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.storeLink {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.menu {
+  flex: 1;
+  overflow-y: auto;
+  border-inline-end: none !important;
+}
+
+.siderFooter {
+  padding: 8px 0 12px;
+}
+
+.copyright {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 24px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.content {
+  padding: 24px;
+  min-height: calc(100vh - 64px - 54px);
+}
+
+.footer {
+  text-align: center;
+  font-size: 13px;
+}

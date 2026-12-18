@@ -73,6 +73,16 @@ Test viết trước:
 ## Bước 4. Khung app
 `components/layout/` (AppShell, AppSider, AppHeader, AppFooter, Logo), `app/providers.tsx` (sáng / tối), `app/page.tsx` (All Apps + nút Nạp CSV), `app/apps/[game]/layout.tsx`, `app/apps/[game]/[section]/page.tsx` ("Sắp có"). Playwright + so ảnh `00`, `01`.
 
+### Kết quả bước 4
+- Khung: sider tối 210px (thu về 80px), logo riêng của UA Center, "All Apps", khối game (chữ cái đầu, huy hiệu Android, link Google Play), menu 10 mục; header trắng 64px (☰, sáng / tối, chuông, "UA Team"); footer chữ riêng. Footer gộp vào `AppShell`, không tách file `AppFooter`.
+- Sáng / tối lưu ở `localStorage` (`ua-center-theme`), đọc bằng `useSyncExternalStore` nên không lệch khi hydrate.
+- Dữ liệu phía trình duyệt đi qua `DataProvider` (`useDataSource()`): CSV trong `/data` + file nạp bằng "Load CSV" (`withUploadedRows`, chỉ trong phiên, OPEN-QUESTIONS #14). Lỗi đọc file hiện bằng thông báo có tên file và cột thiếu.
+- `data/games.json` đọc phía server qua `src/lib/data/server-games.ts`, dùng chung cho layout game và `/api/report`. Game hay mục không có trả 404; `/apps/<game>` chuyển sang Campaign Center.
+- Campaign Center: tab dạng card Campaign Intel / Ad Group Intel / Activity Logs, tab nằm trên URL `?tab=`. Campaign Intel chờ form ở bước 5.
+- Menu chỉ gồm các mục trong SPEC; không chép các mục riêng của Cost Center (Bid Automation, A/B Testing, Big Data…).
+- Tắt nút dev indicator của Next (`next.config.ts`) vì nó che góc dưới sider trong ảnh chụp.
+- Ảnh chụp 1920×1080: `artifacts/step4/` (all-apps, campaign-center, campaign-center-dark).
+
 ## Bước 5. Form + toolbar + URL
 `components/campaign-center/` (ReportForm, DimensionFilterRow, MetricFilterRow, ReportToolbar, CampaignTabs, useReportState), `lib/url-state/codec.ts` (base64 JSON + type guard). Lọc dimension "equals" truyền vào `DataSource.load`; "not equal" lọc ở `metrics/filters.ts`.
 
