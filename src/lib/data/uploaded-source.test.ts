@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { leaf } from "../../../tests/fixtures/leaf.ts";
-import { ALL_DATES, withUploadedRows } from "./uploaded-source";
+import { ALL_DATES, MAX_UPLOAD_BYTES, checkUploadSize, withUploadedRows } from "./uploaded-source";
 import type { DataSource, GameInfo, LeafRow } from "./types";
 
 const GAME: GameInfo = {
@@ -54,5 +54,12 @@ describe("withUploadedRows", () => {
 
   test("listGames comes from the base source", async () => {
     await expect(withUploadedRows(baseSource(), "slicemaster", [leaf()]).listGames()).resolves.toEqual([GAME]);
+  });
+});
+
+describe("checkUploadSize", () => {
+  test("accepts a file up to the limit and refuses a bigger one with a clear message", () => {
+    expect(() => checkUploadSize(MAX_UPLOAD_BYTES, "ok.csv")).not.toThrow();
+    expect(() => checkUploadSize(MAX_UPLOAD_BYTES + 1, "big.csv")).toThrow(/big\.csv is larger than 50 MB/);
   });
 });

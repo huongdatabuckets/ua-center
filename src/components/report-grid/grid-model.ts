@@ -3,7 +3,7 @@
 import type { MetricDef } from "@/config/metrics";
 import { sameList } from "@/config/views";
 import { sumAccumulators, type Accumulator } from "@/lib/metrics/accumulator";
-import { deriveMetrics } from "@/lib/metrics/derive";
+import { metricValue } from "@/lib/metrics/derive";
 import { GROUP_SORT_ID, type SortItem } from "@/lib/url-state/codec";
 
 /** colId AG Grid gives the single grouping column. */
@@ -18,22 +18,70 @@ export const ACC = Symbol("accumulator");
  */
 export type GroupAgg = Readonly<Record<string, number | null>> & { readonly [ACC]: Accumulator };
 
-export function groupAgg(accs: readonly Accumulator[], metrics: readonly MetricDef[]): GroupAgg {
-  const acc = sumAccumulators(accs);
-  return { ...deriveMetrics(acc, metrics), [ACC]: acc };
+/** Per-group cache of metrics already worked out. */
+const VALUES = Symbol("values");
+
+interface LazyAgg {
+  readonly [ACC]: Accumulator;
+  readonly [VALUES]: Map<string, number | null>;
 }
 
-const maxCache = new WeakMap<readonly object[], Map<string, number | null>>();
+/**
+ * One prototype per metric list: each metric id is a getter that works the value out from the summed accumulator
+ * on first read. AG Grid aggregates every group of the tree on each run (thousands with 20,000 leaves) but only
+ * reads the few columns that are sorted, filtered or on screen, so deriving all ~100 metrics up front was most of
+ * the Run time.
+ */
+const protoCache = new WeakMap<readonly MetricDef[], object>();
+
+function lazyAggProto(metrics: readonly MetricDef[]): object {
+  const cached = protoCache.get(metrics);
+  if (cached) return cached;
+  const proto = Object.create(null) as object;
+  for (const metric of metrics) {
+    Object.defineProperty(proto, metric.id, {
+      enumerable: true,
+      get(this: LazyAgg) {
+        const values = this[VALUES];
+        if (!values.has(metric.id)) values.set(metric.id, metricValue(metric, this[ACC]));
+        return values.get(metric.id) ?? null;
+      },
+    });
+  }
+  protoCache.set(metrics, proto);
+  return proto;
+}
+
+export function groupAgg(accs: readonly Accumulator[], metrics: readonly MetricDef[]): GroupAgg {
+  const agg = Object.create(lazyAggProto(metrics)) as LazyAgg;
+  Object.defineProperty(agg, ACC, { value: sumAccumulators(accs) });
+  Object.defineProperty(agg, VALUES, { value: new Map() });
+  return agg as unknown as GroupAgg;
+}
+
+/** scope (the metric context) → sibling array → column → max. */
+const maxCache = new WeakMap<object, WeakMap<readonly object[], Map<string, number | null>>>();
 
 /**
  * Largest positive value of one column among sibling rows (docs/SPEC.md "so với các dòng cùng cấp cùng cha").
- * Cached on the sibling array: AG Grid builds a new array whenever filtering or new data changes the siblings.
+ * Cached on the sibling array (AG Grid builds a new one whenever filtering or new data changes the siblings) within
+ * a scope, the metric context: a new store fee changes the values while AG Grid may keep the same arrays.
  */
-export function siblingMaxOf<T extends object>(siblings: readonly T[], colId: string, valueOf: (node: T) => number | null): number | null {
-  let byColumn = maxCache.get(siblings);
+export function siblingMaxOf<T extends object>(
+  siblings: readonly T[],
+  colId: string,
+  valueOf: (node: T) => number | null,
+  scope: object = maxCache,
+): number | null {
+  let bySiblings = maxCache.get(scope);
+  if (!bySiblings) {
+    bySiblings = new WeakMap();
+    maxCache.set(scope, bySiblings);
+  }
+  let byColumn = bySiblings.get(siblings);
   if (!byColumn) {
     byColumn = new Map();
-    maxCache.set(siblings, byColumn);
+    bySiblings.set(siblings, byColumn);
   }
   if (!byColumn.has(colId)) {
     const max = siblings.reduce<number>((best, node) => Math.max(best, valueOf(node) ?? 0), 0);

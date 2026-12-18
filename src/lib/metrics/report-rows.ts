@@ -28,6 +28,11 @@ export interface ReportRowsInput {
   readonly status: StatusFilter;
   /** Top row-group level: metric filters keep whole groups of it. Undefined (no grouping) = each leaf alone. */
   readonly topLevel: GroupDimension | undefined;
+  /**
+   * The context of the previous report, reused when store fee and last data date are unchanged: leaf accumulators
+   * are cached per context, so a toolbar change then costs no recomputation.
+   */
+  readonly previousCtx?: MetricContext;
 }
 
 export interface ReportRows {
@@ -37,7 +42,11 @@ export interface ReportRows {
 }
 
 export function selectReportRows(input: ReportRowsInput): ReportRows {
-  const ctx: MetricContext = { storeFeePct: input.storeFeePct, lastDataDate: input.lastDataDate };
+  const { previousCtx } = input;
+  const ctx: MetricContext =
+    previousCtx && previousCtx.storeFeePct === input.storeFeePct && previousCtx.lastDataDate === input.lastDataDate && !previousCtx.applyMaturity
+      ? previousCtx
+      : { storeFeePct: input.storeFeePct, lastDataDate: input.lastDataDate };
   const statuses = campaignStatuses(input.allRows, input.lastDataDate);
   const byDimension = applyDimensionFilters(input.rangeRows, input.dimensionFilters);
   const byStatus =

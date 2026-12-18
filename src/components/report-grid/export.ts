@@ -40,5 +40,9 @@ export function exportGroupLabel(node: ExportNode): string {
   return path.join(PATH_SEPARATOR);
 }
 
+/** Text a spreadsheet would run as a formula: prefix a quote so Excel / Sheets show it as text (OWASP CSV injection). */
+const FORMULA_START = /^[=+\-@\t\r]/;
+export const csvSafe = (text: string): string => (FORMULA_START.test(text) ? `'${text}` : text);
+
 export const exportFileName = (gameId: string, from: Yyyymmdd, to: Yyyymmdd): string =>
   `${gameId}_campaign_${isoDate(from)}_${isoDate(to)}.csv`;

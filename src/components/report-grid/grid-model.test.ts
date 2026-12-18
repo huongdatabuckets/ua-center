@@ -95,3 +95,11 @@ describe("metricColumnOrder", () => {
     ]);
   });
 });
+
+test("siblingMaxOf keeps maxima apart per scope, so a new metric context is never served an old max", () => {
+  const siblings = [{ v: 3 }];
+  const before = siblingMaxOf(siblings, "spend", (n) => n.v, {});
+  const after = siblingMaxOf(siblings, "spend", () => 9, {});
+
+  expect([before, after]).toEqual([3, 9]);
+});

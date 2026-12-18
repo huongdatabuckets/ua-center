@@ -175,3 +175,15 @@ describe("encodeReportState / decodeReportState", () => {
     expect(decodeReportState(encodeReportState(null, view)).view).toEqual(view);
   });
 });
+
+describe("hostile links", () => {
+  test("refuses an oversized base64 value before decoding it", () => {
+    expect(() => decodeBase64Json("A".repeat(9_000))).toThrow(/too long/);
+  });
+
+  test("refuses a sort that names the same column twice", () => {
+    const { view, issues } = decodeReportState(new URLSearchParams({ sort: "spend:asc,spend:desc" }));
+    expect(view.sort).toEqual(DEFAULT_VIEW.sort);
+    expect(issues[0]).toMatch(/^sort:/);
+  });
+});

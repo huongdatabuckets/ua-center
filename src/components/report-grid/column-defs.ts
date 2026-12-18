@@ -70,7 +70,7 @@ function metricColumn(metric: MetricDef, hide: boolean, sort: readonly SortItem[
     cellStyle: ({ node, value }) => {
       if (isTotalRow(node) || metric.paint.kind === "none") return NO_PAINT;
       const siblings = node.parent?.childrenAfterFilter ?? [];
-      const max = siblingMaxOf(siblings, metric.id, (sibling) => nodeValue(sibling, metric, ctx));
+      const max = siblingMaxOf(siblings, metric.id, (sibling) => nodeValue(sibling, metric, ctx), ctx);
       return { ...NO_PAINT, ...cellPaint(typeof value === "number" ? value : null, max, metric.paint, colors) };
     },
   };

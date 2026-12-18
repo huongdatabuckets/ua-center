@@ -5,7 +5,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { CsvSnapshotSource, parseLeafCsv } from "@/lib/data/csv-snapshot-source";
 import { DataLoadError, type DataSource } from "@/lib/data/types";
-import { withUploadedRows } from "@/lib/data/uploaded-source";
+import { checkUploadSize, withUploadedRows } from "@/lib/data/uploaded-source";
 
 const HTTP_NOT_FOUND = 404;
 
@@ -30,6 +30,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(() => ({ source: new CsvSnapshotSource(fetchDataFile) as DataSource, version: 0 }));
 
   const uploadCsv = useCallback(async (gameId: string, file: File) => {
+    checkUploadSize(file.size, file.name);
     const rows = parseLeafCsv(await file.text(), file.name);
     setState((current) => ({ source: withUploadedRows(current.source, gameId, rows), version: current.version + 1 }));
     return rows.length;

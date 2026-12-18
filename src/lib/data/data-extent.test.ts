@@ -33,3 +33,16 @@ describe("defaultDateRange", () => {
     expect(defaultDateRange({ first: 20261215, last: 20261218, values })).toEqual({ from: 20261215, to: 20261218 });
   });
 });
+
+describe("dataExtent on large and messy data", () => {
+  test("handles more rows than a function can take as arguments", () => {
+    const rows = Array.from({ length: 200_000 }, (_, i) => leaf({ date: i % 2 ? 20261201 : 20261217 }));
+    const extent = dataExtent(rows)!;
+    expect([extent.first, extent.last]).toEqual([20261201, 20261217]);
+  });
+
+  test("never offers a blank value as a filter choice", () => {
+    const extent = dataExtent([leaf({ campaign: "" }), leaf({ campaign: "AL_US" })])!;
+    expect(extent.values.campaign).toEqual(["AL_US"]);
+  });
+});

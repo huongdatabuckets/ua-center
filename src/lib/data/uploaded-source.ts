@@ -4,6 +4,13 @@ import { applyLoadParams, assertUniqueLeafKeys, validateLoadParams } from "./app
 import { DataLoadError, type DataSource, type LeafRow, type LoadParams } from "./types";
 
 /** Range covering any data, for "load everything" (All Apps summary, default date range). */
+/** Larger files would freeze the tab while parsing; Databuckets exports of one game stay far below this. */
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+export function checkUploadSize(bytes: number, fileName: string): void {
+  if (bytes > MAX_UPLOAD_BYTES) throw new DataLoadError("INVALID_VALUE", `${fileName} is larger than 50 MB and was not loaded`);
+}
+
 export const ALL_DATES: LoadParams = { from: 20000101, to: 20991231 };
 
 export function withUploadedRows(base: DataSource, gameId: string, rows: readonly LeafRow[]): DataSource {

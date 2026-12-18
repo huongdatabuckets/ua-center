@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { exportFileName, exportGroupLabel, skipInExport, type ExportNode } from "./export";
+import { csvSafe, exportFileName, exportGroupLabel, skipInExport, type ExportNode } from "./export";
 
 function node(fields: Partial<ExportNode> & { level: number }): ExportNode {
   return { key: null, field: null, group: true, expanded: false, parent: null, rowPinned: null, footer: false, ...fields };
@@ -40,4 +40,14 @@ describe("exportGroupLabel", () => {
 
 test("file name is <game>_campaign_<from>_<to>.csv", () => {
   expect(exportFileName("slicemaster", 20261210, 20261217)).toBe("slicemaster_campaign_2026-12-10_2026-12-17.csv");
+});
+
+describe("csvSafe", () => {
+  test.each(["=HYPERLINK(\"http://x\")", "+1", "-cmd", "@SUM(A1)", "\tx", "\rx"])("defuses %s so a sheet treats it as text", (text) => {
+    expect(csvSafe(text)).toBe(`'${text}`);
+  });
+
+  test("leaves ordinary text alone", () => {
+    expect(csvSafe("applovin -> AL_US")).toBe("applovin -> AL_US");
+  });
 });

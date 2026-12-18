@@ -124,6 +124,21 @@ MiniChartPopover, export.ts, FullscreenFrame, AiDrawer. So ảnh `10`, `13`, `15
 ## Bước 8. Kiểm tra
 Playwright smoke + visual (`artifacts/compare/` + trang HTML so cạnh nhau), đo 20.000 dòng < 1 giây, rà soát (code, TypeScript, bảo mật), coverage `lib/` ≥ 80%, chạy lại golden test trên CSV thật.
 
+### Kết quả bước 8
+- Hiệu năng (`e2e/perf.spec.ts`, `npm run e2e:perf`): 20.000 dòng lá (10 network × 10 campaign × 25 nước × 8 ngày, cả 20.000 trong Date Range mặc định) nạp bằng Load CSV. Đo trong trình duyệt, theo từng frame, trên bản build production: bấm Run Report (đổi Store fee để mọi accumulator tính lại) tới khi bảng hiện xong khoảng 540 ms; mở một nhóm khoảng 125 ms. Đo 4 lần, ổn định. Trước khi sửa, Run mất 1,1–1,3 giây: AG Grid gộp mọi nhóm của cây, và mỗi nhóm tính sẵn cả ~100 chỉ số. Giờ `groupAgg` chỉ tính chỉ số khi được đọc (getter, nhớ lại kết quả), số vẫn là tổng cột thô rồi mới chia. Bài đo chỉ chạy với `E2E_PROD=1` (build + `next start` ở cổng 3200), vì dev server chậm gấp vài lần. `npm run e2e` thường bỏ qua bài này.
+- So ảnh: `npm run compare` sau `npm run e2e` dựng `artifacts/compare/index.html`, 9 cặp ảnh app / ảnh tham chiếu (`01`, `02`, `05`, `09`, `10`, `13`, `15`, `17`, `18`). Ảnh tham chiếu chỉ được liên kết, không chép. Khác biệt đã biết ghi ở OPEN-QUESTIONS #21, #22.
+- Rà soát code + bảo mật (agent riêng, đọc diff `main...phase1`): không có mức CRITICAL / HIGH; luật cộng thô rồi chia, luật độ chín, AG Grid chỉ trong `report-grid/`, token chỉ ở server đều giữ đúng. `npm audit --omit=dev`: 0 lỗ hổng. Đã sửa:
+  - Export CSV: chữ bắt đầu bằng `= + - @` (tên campaign do bên ngoài đặt) được thêm `'` để Excel / Sheets không chạy như công thức (`csvSafe`).
+  - `dataExtent` không còn `Math.min(...dates)` (vỡ stack khi > ~120k dòng); giá trị trống không còn hiện trong "Enter filters" (chọn vào thì báo lỗi params).
+  - Ngữ cảnh chỉ số (store fee, ngày dữ liệu cuối) dùng lại khi chỉ đổi toolbar, nên không tính lại mọi dòng lá; bộ nhớ đệm max anh em tách theo ngữ cảnh, nên đổi store fee không dùng nhầm max cũ.
+  - URL: base64 dài quá 8.192 ký tự bị từ chối trước khi giải mã; `sort` nhắc một cột hai lần bị bỏ qua (về mặc định).
+  - Load CSV từ chối file > 50 MB với thông báo rõ.
+  - Run Report với link tự gõ (thứ tự tham số khác) giờ vẫn chạy lại thay vì không làm gì; dữ liệu đang tải của game cũ không hiện nhầm cho game mới.
+  - Tách các handler đồng bộ URL của bảng ra `report-grid/useViewSync.ts` (thân `ReportGrid` từ ~120 xuống ~80 dòng).
+- Chưa sửa, ghi vào OPEN-QUESTIONS #24–#25: `/api/report` chưa có đăng nhập / giới hạn tần suất (đang trả 501, phải có trước Phase 2); CSV trong `public/data/` ai vào được host cũng tải được.
+- Unit test 382 + 1 todo; coverage toàn bộ 94%, `lib/data` 97,3%, `lib/metrics` 99,1%, `lib/url-state` 97,3%. E2E 27/27 (+ bài đo hiệu năng chạy riêng).
+- Golden test trên CSV thật: chưa chạy được vì `data/slicemaster_20261129_20261217.csv` chưa có. Test hiện ở trạng thái "todo" (không tính là đạt); tải CSV về `data/` rồi `npm test` là nó tự chạy.
+
 ## Rủi ro chính
 - AG Grid Enterprise: license / watermark; API v37 thay đổi; lọc cột trên dòng nhóm (`groupAggFiltering`); clientSide khác serverSide của Cost Center.
 - Độ chín cohort: lệch 1 ngày (`cohort_age` tính tới ngày nào); áp không đều cho mẫu số / Total / mini chart / export → dùng chung một accumulator.

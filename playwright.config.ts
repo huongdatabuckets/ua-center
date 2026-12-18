@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+// E2E_PROD=1 (npm run e2e:perf) serves the production build: SPEC's 1-second budget is about what users get, and the
+// dev server is several times slower. Its own port, so it never reuses a running dev server.
+const PROD = process.env.E2E_PROD === "1";
+const PORT = PROD ? 3200 : 3100;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,9 +21,9 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1920, height: 1080 } } }],
   webServer: {
-    command: `npm run dev -- --port ${PORT}`,
+    command: PROD ? `npm run build && npx next start --port ${PORT}` : `npm run dev -- --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: PROD ? 300_000 : 120_000,
   },
 });

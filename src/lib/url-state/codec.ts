@@ -76,7 +76,11 @@ export function encodeBase64Json(value: unknown): string {
 }
 
 /** Reads base64url or standard base64 JSON; throws when the text is not that. */
+/** Far above any real filter list; refuses absurd links before decoding them. */
+const MAX_BASE64_LENGTH = 8192;
+
 export function decodeBase64Json(text: string): unknown {
+  if (text.length > MAX_BASE64_LENGTH) throw new InvalidParam(`too long (over ${MAX_BASE64_LENGTH} characters)`);
   const standard = text.replaceAll("-", "+").replaceAll("_", "/");
   const binary = atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, "="));
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
@@ -166,6 +170,12 @@ function readSortItem(item: string): SortItem {
   return { colId, dir: readOneOf(dir, ["asc", "desc"] as const) };
 }
 
+function readSort(text: string): SortItem[] {
+  const sort = readCommaList(text, readSortItem, METRIC_BY_ID.size + 1);
+  if (new Set(sort.map((s) => s.colId)).size !== sort.length) throw new InvalidParam("sorts a column twice");
+  return sort;
+}
+
 const encodeSort = (sort: readonly SortItem[]) => sort.map((s) => `${s.colId}:${s.dir}`).join(",");
 
 function readOneOf<T extends string>(text: string, allowed: readonly T[]): T {
@@ -197,7 +207,7 @@ export function decodeReportState(params: URLSearchParams): DecodedReportState {
     status: read(PARAM.status, (text) => readOneOf(text, STATUSES), DEFAULT_VIEW.status),
     groups: read(PARAM.groups, (text) => readCommaList(text, readGroup, GROUP_DIMENSIONS.length), VIEW_GROUPS[preset]),
     columns: read(PARAM.columns, (text) => readCommaList(text, readColumn, METRIC_BY_ID.size), null),
-    sort: read(PARAM.sort, (text) => readCommaList(text, readSortItem, METRIC_BY_ID.size + 1), DEFAULT_SORT),
+    sort: read(PARAM.sort, readSort, DEFAULT_SORT),
   };
 
   const query = range && { templateId, ...range, storeFeePct, dimensionFilters, metricFilters };

@@ -17,6 +17,7 @@ export type ReportResult =
   | { readonly status: "ready"; readonly report: ReportRows };
 
 interface LoadedRange {
+  readonly gameId: string;
   readonly source: DataSource;
   readonly queryKey: string;
   readonly refresh: number;
@@ -46,8 +47,8 @@ function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: strin
     source
       .load(gameId, toLoadParams(query, query.dimensionFilters))
       .then(
-        (rows) => ({ source, queryKey, refresh, rows }),
-        (error: unknown) => ({ source, queryKey, refresh, error: loadErrorMessage(error, "Could not run the report") }),
+        (rows) => ({ gameId, source, queryKey, refresh, rows }),
+        (error: unknown) => ({ gameId, source, queryKey, refresh, error: loadErrorMessage(error, "Could not run the report") }),
       )
       .then((result) => {
         if (!cancelled) setLoaded(result);
@@ -57,7 +58,7 @@ function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: strin
     };
   }, [gameId, source, query, queryKey, refresh]);
 
-  const isCurrent = loaded && loaded.source === source && loaded.queryKey === queryKey && loaded.refresh === refresh;
+  const isCurrent = loaded && loaded.gameId === gameId && loaded.source === source && loaded.queryKey === queryKey && loaded.refresh === refresh;
   return isCurrent ? loaded : null;
 }
 
@@ -73,6 +74,11 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
   const loaded = useRangeRows(gameId, query, queryKey, refreshCount);
   const { view } = decoded;
   const topLevel = view.groups[0];
+  const storeFeePct = query?.storeFeePct ?? 0;
+  const lastDataDate = gameData.status === "ready" ? gameData.extent?.last : undefined;
+  // One context per (store fee, last data date): leaf accumulators are cached per context, so toolbar changes
+  // (status, grouping) reuse them instead of rebuilding every leaf.
+  const ctx = useMemo(() => (lastDataDate === undefined ? undefined : { storeFeePct, lastDataDate }), [storeFeePct, lastDataDate]);
 
   const result = useMemo((): ReportResult => {
     if (!query) return { status: "idle" };
@@ -89,20 +95,23 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
       metricFilters: query.metricFilters,
       status: view.status,
       topLevel,
+      previousCtx: ctx,
     });
     return { status: "ready", report };
-  }, [query, gameData, loaded, view.status, topLevel]);
+  }, [query, gameData, loaded, view.status, topLevel, ctx]);
 
   const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
 
   const run = useCallback(
     (next: ReportQuery) => {
       const params = encodeReportState(next, view, new URLSearchParams(search)).toString();
-      // Same URL: nothing would change, so run the same query again, as Cost Center does.
-      if (params === search) refresh();
+      // Same query (even when a hand-written link orders its parameters differently): nothing would reload, so run
+      // the same query again, as Cost Center does.
+      const sameQuery = params === search || JSON.stringify(decodeReportState(new URLSearchParams(params)).query) === queryKey;
+      if (sameQuery) refresh();
       else router.push(`${pathname}?${params}`, { scroll: false });
     },
-    [view, search, pathname, router, refresh],
+    [view, search, queryKey, pathname, router, refresh],
   );
 
   const setView = useCallback(

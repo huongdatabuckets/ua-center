@@ -72,4 +72,15 @@ describe("selectReportRows", () => {
 
     expect(result.rows).toEqual([rows[0]]);
   });
+
+  test("reuses the previous metric context when only toolbar choices change", () => {
+    const rows = [leaf({ country: "US" })];
+    const first = selectReportRows({ ...base, rangeRows: rows, allRows: rows });
+
+    const sameFee = selectReportRows({ ...base, rangeRows: rows, allRows: rows, status: "running", previousCtx: first.ctx });
+    const newFee = selectReportRows({ ...base, rangeRows: rows, allRows: rows, storeFeePct: 15, previousCtx: first.ctx });
+
+    expect(sameFee.ctx).toBe(first.ctx);
+    expect(newFee.ctx).not.toBe(first.ctx);
+  });
 });
