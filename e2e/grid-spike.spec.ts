@@ -43,6 +43,8 @@ test("Date level keeps the newest date on top even when sorted by Cost", async (
   await expandFirst(page, 0);
   await expandFirst(page, 1);
   await expandFirst(page, 2);
+  // allInnerTexts does not wait: let the Date rows render first.
+  await expect(pinnedGroupCells(page, 3).first()).toBeVisible();
 
   const dates = (await pinnedGroupCells(page, 3).allInnerTexts()).map((t) => Number(t.trim()));
   expect(dates.length).toBeGreaterThan(1);

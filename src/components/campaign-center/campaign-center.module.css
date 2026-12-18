@@ -1,0 +1,44 @@
+/* Campaign Intel form, measured on reference/screenshots/01 and 02: bold labels in a left column, controls right. */
+.form :global(.ant-form-item-label > label) {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.form :global(.ant-form-item) {
+  margin-bottom: 20px;
+}
+
+.template {
+  max-width: 540px;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.help {
+  color: #1677ff;
+  cursor: help;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 16px 0 12px;
+}
+
+.toolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

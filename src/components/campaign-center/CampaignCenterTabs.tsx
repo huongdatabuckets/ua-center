@@ -1,9 +1,10 @@
 "use client";
 
 // Card tabs of the Campaign Center page (docs/SPEC.md). The tab lives in the URL (?tab=adgroup-intel) like Cost Center.
-// Step 5 fills Campaign Intel with the report form; the other two tabs stay empty in Phase 1.
+// The other two tabs stay empty in Phase 1.
 import { Card, Empty, Tabs } from "antd";
 import { usePathname, useRouter } from "next/navigation";
+import { CampaignIntel } from "./CampaignIntel";
 import { CAMPAIGN_TABS, DEFAULT_CAMPAIGN_TAB, type CampaignTab } from "./tabs";
 
 
@@ -26,11 +27,14 @@ export function CampaignCenterTabs({ gameId, tab }: { gameId: string; tab: Campa
       items={CAMPAIGN_TABS.map((key) => ({
         key,
         label: LABELS[key],
-        children: (
-          <Card style={{ borderStartStartRadius: key === DEFAULT_CAMPAIGN_TAB ? 0 : undefined }} data-testid={`tab-${key}`} data-game={gameId}>
-            <Empty description={key === "campaign-intel" ? "The report form is being built" : "Coming soon"} />
-          </Card>
-        ),
+        children:
+          key === DEFAULT_CAMPAIGN_TAB ? (
+            <CampaignIntel gameId={gameId} />
+          ) : (
+            <Card data-testid={`tab-${key}`}>
+              <Empty description="Coming soon" />
+            </Card>
+          ),
       }))}
     />
   );

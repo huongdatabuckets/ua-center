@@ -7,6 +7,8 @@ export default defineConfig({
   outputDir: "./test-results",
   fullyParallel: true,
   reporter: [["list"]],
+  // The dev server compiles each route on its first visit; with tests in parallel that can take over 5 s.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1920, height: 1080 },

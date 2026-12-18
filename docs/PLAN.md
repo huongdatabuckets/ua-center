@@ -86,6 +86,16 @@ Test viết trước:
 ## Bước 5. Form + toolbar + URL
 `components/campaign-center/` (ReportForm, DimensionFilterRow, MetricFilterRow, ReportToolbar, CampaignTabs, useReportState), `lib/url-state/codec.ts` (base64 JSON + type guard). Lọc dimension "equals" truyền vào `DataSource.load`; "not equal" lọc ở `metrics/filters.ts`.
 
+### Kết quả bước 5
+- URL là nguồn sự thật của báo cáo (`src/lib/url-state/codec.ts`): `dateRange`, `dimensionsFilters`, `metricsFilters` là base64url JSON như Cost Center; `template`, `storeFee`, `campaign`, `view` là chữ thường. Giá trị mặc định không ghi lên URL. Link sai từng phần thì phần đó về mặc định và trang hiện hộp vàng ghi rõ tham số nào bị bỏ, vì sao.
+- Run Report ghi query lên URL (thêm một mục lịch sử, Back quay về lần chạy trước); bấm Run khi form không đổi thì chạy lại. Toolbar Campaign / View áp ngay và thay mục lịch sử hiện tại, không tải lại dữ liệu.
+- Form giữ bản nháp (`report-draft.ts`) tới khi bấm Run; dòng lọc chưa điền đủ vẫn hiện nhưng không chạy. Date Range chỉ chọn trong khoảng có dữ liệu, mặc định 8 ngày cuối. Ba checkbox Cost Center hiện nhưng khoá, có tooltip.
+- Chọn dòng báo cáo (`src/lib/metrics/report-rows.ts`): lọc dimension → trạng thái campaign (tính trên toàn bộ dữ liệu đã nạp, OPEN-QUESTIONS #13) → lọc metric ở cấp cao nhất của View. "equals" một dòng / chiều được đưa vào `DataSource.load`; trình duyệt vẫn lọc lại mọi điều kiện nên kết quả không phụ thuộc nguồn.
+- Chỗ bảng hiện tạm số dòng và số nhóm cấp cao nhất; bước 6 thay bằng bảng. Nút AI, Export CSV, Full screen hiện nhưng khoá tới bước 7; Refresh đã chạy.
+- Link chia sẻ chỉ ra đúng số khi người mở có cùng file CSV trong `data/`: CSV nạp bằng "Load CSV" chỉ sống trong phiên trình duyệt (OPEN-QUESTIONS #20).
+- Test phụ: tăng `expect.timeout` Playwright lên 15s (dev server biên dịch route lần đầu khi chạy song song); sửa test spike đọc dòng Date trước khi dòng kịp hiện; ngưỡng thời gian của bộ sinh dữ liệu giả nới khi đo coverage.
+- Ảnh chụp 1920×1080: `artifacts/step5/` (form, after-run).
+
 ## Bước 6. Bảng `components/report-grid/`
 ag-setup, theme, column-defs, group-agg, cells (GroupCell, NetworkIcon, MetricCell), headers/MetricHeader, cell-style (max cùng cấp cùng cha, có cache), sort (`postSortRows`), menu, ReportGrid (`ssr:false`), index (API hẹp). So ảnh `02` (đặt Row Groups giống ảnh), `05`, `09`, `13`, `17`, `19`.
 

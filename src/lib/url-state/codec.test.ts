@@ -1,0 +1,144 @@
+import { describe, expect, test } from "vitest";
+import {
+  DEFAULT_VIEW,
+  decodeBase64Json,
+  decodeReportState,
+  encodeBase64Json,
+  encodeReportState,
+  type ReportQuery,
+} from "./codec";
+
+const QUERY: ReportQuery = {
+  templateId: "super",
+  from: 20261211,
+  to: 20261218,
+  storeFeePct: 15,
+  dimensionFilters: [
+    { dimension: "network", op: "equals", values: ["applovin", "mintegral"] },
+    { dimension: "campaign", op: "notEqual", values: ["Thử nghiệm · VN 🚀"] },
+  ],
+  metricFilters: [{ metricId: "spend", min: 100, max: null }],
+};
+
+const withParam = (name: string, value: string) => {
+  const params = encodeReportState(QUERY, DEFAULT_VIEW);
+  params.set(name, value);
+  return params;
+};
+
+describe("base64 JSON", () => {
+  test("round-trips unicode", () => {
+    const value = { name: "Thử nghiệm 🚀", n: [1, 2] };
+    expect(decodeBase64Json(encodeBase64Json(value))).toEqual(value);
+  });
+
+  test("uses URL-safe characters only", () => {
+    expect(encodeBase64Json({ s: "??>>~~" })).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  test("also reads standard base64 with padding", () => {
+    expect(decodeBase64Json(btoa(JSON.stringify({ a: "??>" })))).toEqual({ a: "??>" });
+  });
+
+  test("throws on text that is not base64 JSON", () => {
+    expect(() => decodeBase64Json("%%%")).toThrow();
+    expect(() => decodeBase64Json(encodeBase64Json("x").slice(0, 2))).toThrow();
+  });
+});
+
+describe("encodeReportState / decodeReportState", () => {
+  test("round-trips a full report state", () => {
+    const view = { status: "running", view: "country" } as const;
+
+    const decoded = decodeReportState(encodeReportState(QUERY, view));
+
+    expect(decoded).toEqual({ query: QUERY, view, issues: [] });
+  });
+
+  test("writes only what differs from the defaults", () => {
+    const query: ReportQuery = { ...QUERY, storeFeePct: 0, dimensionFilters: [], metricFilters: [] };
+
+    const params = encodeReportState(query, DEFAULT_VIEW);
+
+    expect([...params.keys()]).toEqual(["dateRange"]);
+    expect(decodeReportState(params).query).toEqual(query);
+  });
+
+  test("keeps unrelated params such as the tab and replaces old report params", () => {
+    const base = new URLSearchParams({ tab: "campaign-intel", view: "country", storeFee: "5" });
+
+    const params = encodeReportState({ ...QUERY, storeFeePct: 0 }, DEFAULT_VIEW, base);
+
+    expect(params.get("tab")).toBe("campaign-intel");
+    expect(params.has("view")).toBe(false);
+    expect(params.has("storeFee")).toBe(false);
+    expect(base.get("view")).toBe("country");
+  });
+
+  test("no dateRange means no report has run yet", () => {
+    expect(decodeReportState(new URLSearchParams("tab=campaign-intel"))).toEqual({ query: null, view: DEFAULT_VIEW, issues: [] });
+  });
+
+  test("encodes the view without a query", () => {
+    const params = encodeReportState(null, { status: "unknown", view: "default" });
+    expect(params.toString()).toBe("campaign=unknown");
+  });
+
+  test.each([
+    ["not base64", "%%%"],
+    ["wrong shape", encodeBase64Json({ from: "2026-12-11" })],
+    ["bad date", encodeBase64Json({ from: "2026-13-11", to: "2026-12-18" })],
+    ["from after to", encodeBase64Json({ from: "2026-12-18", to: "2026-12-11" })],
+    ["range of a year or more", encodeBase64Json({ from: "2025-12-01", to: "2026-12-18" })],
+  ])("a dateRange that is %s drops the query and says why", (_case, value) => {
+    const decoded = decodeReportState(withParam("dateRange", value));
+
+    expect(decoded.query).toBeNull();
+    expect(decoded.issues).toEqual([expect.stringMatching(/^dateRange: /)]);
+  });
+
+  test.each([
+    ["not base64", "%%%"],
+    ["not a list", encodeBase64Json({ dimension: "network" })],
+    ["unknown dimension", encodeBase64Json([{ dimension: "adgroup", op: "equals", values: ["a"] }])],
+    ["unknown op", encodeBase64Json([{ dimension: "network", op: "contains", values: ["a"] }])],
+    ["values not strings", encodeBase64Json([{ dimension: "network", op: "equals", values: [1] }])],
+    ["too many values", encodeBase64Json([{ dimension: "network", op: "equals", values: Array.from({ length: 201 }, (_, i) => `v${i}`) }])],
+    ["a value too long", encodeBase64Json([{ dimension: "network", op: "equals", values: ["x".repeat(257)] }])],
+  ])("dimensionsFilters that is %s is ignored with an issue", (_case, value) => {
+    const decoded = decodeReportState(withParam("dimensionsFilters", value));
+
+    expect(decoded.query?.dimensionFilters).toEqual([]);
+    expect(decoded.issues).toEqual([expect.stringMatching(/^dimensionsFilters: /)]);
+  });
+
+  test.each([
+    ["unknown metric", [{ metricId: "nope", min: 1, max: null }]],
+    ["metric without data", [{ metricId: "bid", min: 1, max: null }]],
+    ["min not a number", [{ metricId: "spend", min: "1", max: null }]],
+    ["max infinite", '[{"metricId":"spend","min":null,"max":1e400}]'],
+  ])("metricsFilters with %s is ignored with an issue", (_case, value) => {
+    // JSON.stringify turns Infinity into null, so the infinite case is written as raw JSON text.
+    const encoded = typeof value === "string" ? btoa(value) : encodeBase64Json(value);
+    const decoded = decodeReportState(withParam("metricsFilters", encoded));
+
+    expect(decoded.query?.metricFilters).toEqual([]);
+    expect(decoded.issues).toEqual([expect.stringMatching(/^metricsFilters: /)]);
+  });
+
+  test.each([
+    ["storeFee", "150"],
+    ["storeFee", "abc"],
+    ["template", "mine"],
+    ["campaign", "paused"],
+    ["view", "skan"],
+  ])("%s=%s falls back to the default with an issue", (name, value) => {
+    const decoded = decodeReportState(withParam(name, value));
+
+    expect(decoded.query).not.toBeNull();
+    expect(decoded.issues).toEqual([expect.stringMatching(new RegExp(`^${name}: `))]);
+    expect(decoded.query?.storeFeePct).toBe(name === "storeFee" ? 0 : QUERY.storeFeePct);
+    expect(decoded.query?.templateId).toBe("super");
+    expect(decoded.view).toEqual(DEFAULT_VIEW);
+  });
+});
