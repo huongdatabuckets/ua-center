@@ -72,8 +72,12 @@ function errorReply(error: unknown, log: ReportApiDeps["log"]): Response {
   return reply(500, null, "Internal error while loading the report");
 }
 
+/** Browsers label where a request comes from; a page on another site must not be able to start a Databuckets query. */
+const isCrossSite = (request: Request) => request.headers.get("sec-fetch-site") === "cross-site";
+
 export function createReportHandler(deps: ReportApiDeps) {
   return async function handle(request: Request): Promise<Response> {
+    if (isCrossSite(request)) return reply(403, null, "This report can only be loaded from the app itself");
     const { mcpUrl, mcpToken } = deps.readEnv();
     if (!mcpUrl || !mcpToken) return reply(501, null, "Databuckets MCP is not configured on this server");
     try {

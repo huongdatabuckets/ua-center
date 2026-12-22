@@ -1,6 +1,6 @@
 # Campaign Center (UA Center)
 
-Web app cho team UA: trang **Campaign Center** có giao diện và cách dùng giống hệt Campaign Center của Cost Center (`dash.costcenter.net`), chạy trên số Databuckets đã tính sẵn (bộ UA Center, insight "ROAS by campaign · cohort (L2)" của từng game). Bản này là **Phase 1**: chỉ tab Campaign Intel, đọc file CSV xuất từ Databuckets. Phase sau mới nối Databuckets live và các trang khác.
+Web app cho team UA: trang **Campaign Center** có giao diện và cách dùng giống hệt Campaign Center của Cost Center (`dash.costcenter.net`), chạy trên số Databuckets đã tính sẵn (bộ UA Center, insight "ROAS by campaign · cohort (L2)" của từng game). Hiện có tab Campaign Intel, đọc file CSV xuất từ Databuckets (Phase 1) hoặc số live qua MCP của Databuckets khi server có token (Phase 2). Các trang khác làm sau.
 
 Đọc trước khi làm:
 - `docs/SPEC.md`: phạm vi, màn hình, tương tác, thứ tự build, tiêu chí nghiệm thu.
@@ -17,7 +17,7 @@ Không sửa thư mục `reference/`.
 Next.js (App Router) + TypeScript strict, Ant Design 5, AG Grid Enterprise (theme Quartz), ECharts, papaparse, dayjs, Vitest, Playwright. Không thêm thư viện UI khác.
 
 ## Kiến trúc
-- `src/lib/data/`: `DataSource` + `CsvSnapshotSource` (Phase 1). Phase 2 thêm `DatabucketsSource` gọi qua API route phía server; token trong `.env.local`, không bao giờ ra trình duyệt.
+- `src/lib/data/`: `DataSource` + `CsvSnapshotSource` (Phase 1). Phase 2: `DatabucketsSource` (`databuckets/`) chạy insight qua MCP sau API route `/api/report` phía server; token trong `.env.local`, không bao giờ ra trình duyệt.
 - `src/lib/metrics/`: registry chỉ số + gộp nhóm + độ chín cohort + store fee + trạng thái campaign. Hàm thuần, không phụ thuộc React, có unit test.
 - `src/config/`: `metrics.ts` (registry), `templates.ts` (mẫu cột "Super"), `networks.ts` (tên, màu network), `games.ts`.
 - `src/components/report-grid/`: mọi thứ liên quan AG Grid (cột, ô, tô màu, header, side bar, export). Phần khác của app không import thẳng AG Grid.

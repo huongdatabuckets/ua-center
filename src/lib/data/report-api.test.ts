@@ -52,6 +52,16 @@ describe("/api/report handler", () => {
     expect(createSource).not.toHaveBeenCalled();
   });
 
+  test("refuses a request another website started, before touching Databuckets", async () => {
+    const { deps: d, createSource } = deps();
+    const request = new Request(`http://localhost/api/report?${OK_QUERY}`, { headers: { "sec-fetch-site": "cross-site" } });
+
+    const response = await createReportHandler(d)(request);
+
+    expect(response.status).toBe(403);
+    expect(createSource).not.toHaveBeenCalled();
+  });
+
   test("returns the leaf rows in the success envelope", async () => {
     const { deps: d, source } = deps();
 

@@ -51,6 +51,8 @@ interface Page extends ResultTable {
   readonly total: number | null;
   readonly available: number | null;
   readonly nextOffset: number | null;
+  /** Databuckets says it kept only part of the result. */
+  readonly cut: boolean;
 }
 
 const readCount = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -67,6 +69,7 @@ function readPage(payload: unknown): Page {
     total: readCount(payload.total_rows),
     available: readCount(payload.rows_available),
     nextOffset: readCount(payload.next_offset),
+    cut: payload.backend_preview_truncated === true,
   };
 }
 
@@ -97,7 +100,9 @@ async function readAllPages(fetchPage: (offset: number) => Promise<Page>): Promi
   }
   const kept = first.available ?? first.total ?? rows.length;
   if (rows.length < kept) throw new DataLoadError("UPSTREAM", `Databuckets MCP returned ${rows.length} of ${kept} rows`);
-  const totalRows = Math.max(first.total ?? rows.length, rows.length);
+  const counted = Math.max(first.total ?? rows.length, rows.length);
+  // A result flagged as cut without a total is still cut: report one row more than was read so the caller splits it.
+  const totalRows = first.cut && counted === rows.length ? rows.length + 1 : counted;
   return { columns: first.columns, rows, truncated: totalRows > rows.length, totalRows };
 }
 

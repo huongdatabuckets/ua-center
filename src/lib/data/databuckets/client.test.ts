@@ -97,6 +97,18 @@ describe("createDatabucketsClient.runQuery", () => {
   });
 });
 
+describe("a result Databuckets flags as cut", () => {
+  test("counts as truncated even when no total says so", async () => {
+    const callTool = vi.fn<McpSession["callTool"]>(async (name) => {
+      if (name === "run_query") return { result_id: "r" };
+      return { columns: ["network"], rows: [["unity"], ["applovin"]], next_offset: null, backend_preview_truncated: true };
+    });
+    vi.mocked(createMcpSession).mockResolvedValue({ callTool });
+
+    expect(await client().runQuery(QUERY, { title: "x" })).toMatchObject({ truncated: true, totalRows: 3 });
+  });
+});
+
 describe("step rows of an empty result", () => {
   test("an empty result also reads the metadata's step counts", async () => {
     const callTool = vi.fn<McpSession["callTool"]>(async (name, args) => {
