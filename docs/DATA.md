@@ -45,11 +45,19 @@ Khác giao diện Databuckets ở một điểm: Databuckets dựng bảng nhi�
 
 Token:
 - Bây giờ: một token MCP cho cả app, trong `.env.local` phía server.
-- `/api/report` chưa có đăng nhập và giới hạn tần suất (OPEN-QUESTIONS #24): chỉ chạy máy nội bộ / sau VPN cho tới khi có.
+- `/api/report` cần đăng nhập và có giới hạn tần suất, xem "Đăng nhập và quyền" bên dưới.
 - Mỗi game cần token của org chứa insight (`orgId` trong `data/games.json`). Game ở org khác cần thêm cấu hình (OPEN-QUESTIONS #27).
 
-### Sau này: đăng nhập Google (chưa làm, thiết kế cùng user)
-- Người dùng **đăng nhập bằng Google** vào app.
+### Đăng nhập và quyền (`src/server/auth/`, `src/proxy.ts`)
+- Mọi trang, API và file `/data/*.csv` đều cần đăng nhập. Chưa đăng nhập: mở trang thì chuyển sang `/login?next=...`, gọi API thì nhận 401. `/api/report` kiểm phiên lần nữa ngay trong route.
+- Hai cách đăng nhập: email + mật khẩu (`AUTH_USERS=email=chuỗi-băm`, băm scrypt, tạo bằng `npm run auth:hash -- email`), hoặc Google Workspace (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_PUBLIC_URL`; OpenID Connect + PKCE, chỉ xin `openid email`; `AUTH_GOOGLE_DOMAIN` giới hạn tên miền). Tài khoản chỉ dùng Google ghi `email=google`. Google chỉ xác nhận email; ai được vào vẫn do `AUTH_USERS` quyết định.
+- Phiên là cookie `ua_session` (HttpOnly, SameSite=Lax, Secure, ký HMAC bằng `AUTH_SECRET`, mặc định 12 giờ). Xoá một email khỏi `AUTH_USERS` thì phiên cũ của email đó mất hiệu lực.
+- Quyền theo game: `AUTH_GAMES=email=slicemaster|lastcombat` (`*` là mọi game). Không đặt thì ai đăng nhập cũng xem mọi game; đã đặt thì email không có trong danh sách không xem được game nào. Kiểm ở 3 chỗ: proxy đưa trang của game không được xem về trang chủ, trang chủ chỉ hiện game được xem, `/api/report` trả 404 như game không tồn tại.
+- Giới hạn tần suất: đăng nhập sai 10 lần / 15 phút theo email và theo địa chỉ; `/api/report` 60 lần / 5 phút mỗi tài khoản. Sau reverse proxy thì đặt `TRUSTED_PROXY_HOPS`.
+- Cấu hình thiếu hoặc sai: app chặn mọi thứ (503), không bao giờ mở toang. `AUTH_DISABLED=1` tắt đăng nhập, chỉ dùng cho test, chạy local, hoặc khi đã có lớp đăng nhập khác đứng trước.
+
+### Sau này: token MCP theo từng người (chưa làm)
+- Người dùng đăng nhập vào app (đã có, xem trên).
 - Lần đầu nhập **API Token MCP** của mình (một lần). Token lưu phía server, gắn với tài khoản đã đăng nhập, không trả lại trình duyệt, không ghi log.
 - Mọi truy vấn vẫn đi qua MCP như trên, chỉ đổi token của app thành token của người dùng. Phần tính số, gộp nhóm, giao diện, `/api/report` không đổi.
 
