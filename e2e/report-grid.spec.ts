@@ -157,7 +157,10 @@ test("dragging Date to the top of Row Groups groups by date first (reference 02)
   // The list redraws while the search applies: take the handle's place once it is steady.
   await expect(source).toHaveCount(1);
   await expect(source).toBeVisible();
-  const start = (await source.boundingBox())!;
+  // The box is null for a moment while the list redraws.
+  let box: Awaited<ReturnType<typeof source.boundingBox>> = null;
+  await expect.poll(async () => (box = await source.boundingBox())).not.toBeNull();
+  const start = box!;
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(start.x + 10, start.y + 10, { steps: 5 });

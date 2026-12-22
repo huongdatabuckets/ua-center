@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CAMPAIGN_CENTER, groupCells, inDefaultRange, openWithUploadedCsv, pick } from "./helpers";
+import { CAMPAIGN_CENTER, LEAVES, groupCells, inDefaultRange, openWithUploadedCsv, pick } from "./helpers";
 
 const SHOTS = "artifacts/step5";
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -88,4 +88,23 @@ test("Run Report, filters, toolbar and Back all follow the URL", async ({ page }
   await expect(page).not.toHaveURL(/dimensionsFilters=/);
   await expect(summary(page)).toHaveAttribute("data-rows", String(inDefaultRange.length));
   await expect(page.getByTestId("dimension-filter-0")).toContainText("Select a dimension");
+});
+
+test("a filter value too long for the link is refused with a reason instead of running without the filter", async ({ page }) => {
+  const longName = `AL_${"x".repeat(254)}`;
+  await openWithUploadedCsv(page, LEAVES.map((row) => (row.campaign === "AL_VN" ? { ...row, campaign: longName } : row)));
+  await page.getByRole("button", { name: "Run Report" }).click();
+  await expect(summary(page)).toHaveAttribute("data-rows", String(inDefaultRange.length));
+  const before = page.url();
+
+  await pick(page, "Dimension", "Campaign");
+  await pick(page, "Filter values", longName);
+  await page.keyboard.press("Escape");
+
+  await expect(page.getByTestId("form-problems")).toContainText("Filters: values must be at most 256 characters");
+  await expect(page.getByRole("button", { name: "Run Report" })).toBeDisabled();
+  // Refresh keeps the report on screen and never runs the refused filter.
+  await page.getByTestId("report-toolbar").getByRole("button", { name: "Refresh" }).click();
+  await expect(summary(page)).toHaveAttribute("data-rows", String(inDefaultRange.length));
+  expect(page.url()).toBe(before);
 });

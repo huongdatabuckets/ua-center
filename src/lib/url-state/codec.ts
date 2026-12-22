@@ -80,7 +80,7 @@ export function encodeBase64Json(value: unknown): string {
 const MAX_BASE64_LENGTH = 8192;
 
 export function decodeBase64Json(text: string): unknown {
-  if (text.length > MAX_BASE64_LENGTH) throw new InvalidParam(`too long (over ${MAX_BASE64_LENGTH} characters)`);
+  if (text.length > MAX_BASE64_LENGTH) throw new InvalidParam("too many or too long values to fit in the link");
   const standard = text.replaceAll("-", "+").replaceAll("_", "/");
   const binary = atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, "="));
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
@@ -212,6 +212,26 @@ export function decodeReportState(params: URLSearchParams): DecodedReportState {
 
   const query = range && { templateId, ...range, storeFeePct, dimensionFilters, metricFilters };
   return { query, view, issues };
+}
+
+const PARAM_LABEL: Readonly<Record<string, string>> = {
+  [PARAM.dateRange]: "Date Range",
+  [PARAM.storeFee]: "Store fee",
+  [PARAM.dimensionFilters]: "Filters",
+  [PARAM.metricFilters]: "Metric filters",
+};
+
+/**
+ * Why this query cannot be run as it stands: the report on screen is whatever the link says, so a query the link
+ * cannot carry whole (a filter value that is too long, too many values, too many lines) would be read back
+ * without that part and run on more data than asked. Empty when the query survives the round trip.
+ */
+export function queryIssues(query: ReportQuery): string[] {
+  const { issues } = decodeReportState(encodeReportState(query, DEFAULT_VIEW));
+  return issues.map((issue) => {
+    const [name = "", ...rest] = issue.split(": ");
+    return `${PARAM_LABEL[name] ?? name}: ${rest.join(": ")}`;
+  });
 }
 
 /** Returns new params: `base` with every report param replaced by the given state. */

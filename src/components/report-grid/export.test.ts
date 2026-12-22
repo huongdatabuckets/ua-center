@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { csvSafe, exportFileName, exportGroupLabel, skipInExport, type ExportNode } from "./export";
+import { csvSafe, dimensionText, exportFileName, exportGroupLabel, skipInExport, type ExportNode } from "./export";
 
 function node(fields: Partial<ExportNode> & { level: number }): ExportNode {
   return { key: null, field: null, group: true, expanded: false, parent: null, rowPinned: null, footer: false, ...fields };
@@ -23,6 +23,21 @@ describe("skipInExport", () => {
     expect(skipInExport(unAll)).toBe(true);
     expect(skipInExport(date)).toBe(true);
     expect(skipInExport(leaf)).toBe(true);
+  });
+});
+
+describe("a table with no Row Groups", () => {
+  const detail = node({ level: 0, group: false, parent: root });
+
+  test("exports its leaf rows and the Total", () => {
+    expect([detail, total].map(skipInExport)).toEqual([false, false]);
+  });
+
+  test("names each line by its dimensions, the Total in the first one, dates as yyyy-mm-dd", () => {
+    expect(dimensionText("network", "unity", { isTotal: false, isFirst: true })).toBe("unity");
+    expect(dimensionText("date", 20261217, { isTotal: false, isFirst: false })).toBe("2026-12-17");
+    expect(dimensionText("network", undefined, { isTotal: true, isFirst: true })).toBe("Total");
+    expect(dimensionText("date", undefined, { isTotal: true, isFirst: false })).toBe("");
   });
 });
 

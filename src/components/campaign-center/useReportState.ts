@@ -5,9 +5,10 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDataSource } from "@/components/data/DataProvider";
-import type { DataSource, LeafRow } from "@/lib/data/types";
-import { selectReportRows, toLoadParams, type ReportRows } from "@/lib/metrics/report-rows";
+import type { DataSource } from "@/lib/data/types";
+import { selectReportRows, type ReportRows } from "@/lib/metrics/report-rows";
 import { decodeReportState, encodeReportState, type ReportQuery, type ReportView } from "@/lib/url-state/codec";
+import { loadReportData, type ReportData } from "./report-data";
 import { loadErrorMessage, type GameDataState } from "./useGameData";
 
 export type ReportResult =
@@ -21,7 +22,7 @@ interface LoadedRange {
   readonly source: DataSource;
   readonly queryKey: string;
   readonly version: number;
-  readonly rows?: readonly LeafRow[];
+  readonly data?: ReportData;
   readonly error?: string;
 }
 
@@ -32,6 +33,11 @@ export interface ReportState {
   readonly view: ReportView;
   readonly issues: readonly string[];
   readonly result: ReportResult;
+  /**
+   * The game's data as the form should see it: what the last report was read against when there is one (the
+   * source may have renewed its data since the page opened), otherwise what the page loaded first.
+   */
+  readonly gameData: GameDataState;
   readonly run: (query: ReportQuery) => void;
   readonly setView: (view: ReportView) => void;
   /**
@@ -48,10 +54,9 @@ function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: strin
   useEffect(() => {
     if (!query || !queryKey) return;
     let cancelled = false;
-    source
-      .load(gameId, toLoadParams(query, query.dimensionFilters))
+    loadReportData(source, gameId, query)
       .then(
-        (rows) => ({ gameId, source, queryKey, version, rows }),
+        (data) => ({ gameId, source, queryKey, version, data }),
         (error: unknown) => ({ gameId, source, queryKey, version, error: loadErrorMessage(error, "Could not run the report") }),
       )
       .then((result) => {
@@ -62,11 +67,16 @@ function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: strin
     };
   }, [gameId, source, query, queryKey, version]);
 
-  const isCurrent = loaded && loaded.gameId === gameId && loaded.source === source && loaded.queryKey === queryKey && loaded.version === version;
-  return isCurrent ? loaded : null;
+  const sameData = loaded && loaded.gameId === gameId && loaded.source === source && loaded.version === version;
+  return {
+    /** The load of the query on screen, once it has answered. */
+    current: sameData && loaded.queryKey === queryKey ? loaded : null,
+    /** The game data of the last report that loaded, whatever its query: the newest copy this page has. */
+    game: sameData ? (loaded.data?.game ?? null) : null,
+  };
 }
 
-export function useReportState(gameId: string, gameData: GameDataState): ReportState {
+export function useReportState(gameId: string, firstGameData: GameDataState): ReportState {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -75,7 +85,8 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
   // Re-created only when the query text changes, so toolbar changes do not reload the rows.
   const query = useMemo(() => (queryKey ? (JSON.parse(queryKey) as ReportQuery) : null), [queryKey]);
   const { refresh: reload } = useDataSource();
-  const loaded = useRangeRows(gameId, query, queryKey);
+  const { current: loaded, game: reportGame } = useRangeRows(gameId, query, queryKey);
+  const gameData = useMemo((): GameDataState => (reportGame ? { status: "ready", ...reportGame } : firstGameData), [reportGame, firstGameData]);
   const { view } = decoded;
   const topLevel = view.groups[0];
   const storeFeePct = query?.storeFeePct ?? 0;
@@ -86,14 +97,15 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
 
   const result = useMemo((): ReportResult => {
     if (!query) return { status: "idle" };
-    if (gameData.status === "error") return { status: "error", message: gameData.message };
     if (loaded?.error) return { status: "error", message: loaded.error };
-    if (gameData.status !== "ready" || !loaded?.rows) return { status: "loading" };
-    if (!gameData.extent) return { status: "error", message: "The data has no rows" };
+    if (!loaded?.data) return { status: "loading" };
+    // Rows, last data date and campaign status all from the one copy the report was read against.
+    const { rows, game } = loaded.data;
+    if (!game.extent) return { status: "error", message: "The data has no rows" };
     const report = selectReportRows({
-      rangeRows: loaded.rows,
-      allRows: gameData.rows,
-      lastDataDate: gameData.extent.last,
+      rangeRows: rows,
+      allRows: game.rows,
+      lastDataDate: game.extent.last,
       storeFeePct: query.storeFeePct,
       dimensionFilters: query.dimensionFilters,
       metricFilters: query.metricFilters,
@@ -102,7 +114,7 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
       previousCtx: ctx,
     });
     return { status: "ready", report };
-  }, [query, gameData, loaded, view.status, topLevel, ctx]);
+  }, [query, loaded, view.status, topLevel, ctx]);
 
   /** Puts the query in the URL; false when it already is the one on screen (even with parameters in another order). */
   const show = useCallback(
@@ -139,5 +151,5 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
     [query, search, pathname, router],
   );
 
-  return { query, queryKey, view, issues: decoded.issues, result, run, setView, refresh };
+  return { query, queryKey, view, issues: decoded.issues, result, gameData, run, setView, refresh };
 }

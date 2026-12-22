@@ -2,14 +2,14 @@
 
 // Campaign Intel form (docs/SPEC.md "Form", reference/screenshots/01). Edits stay in a draft; Run Report sends it.
 import { QuestionCircleOutlined } from "@ant-design/icons";
-import { Button, Checkbox, DatePicker, Form, InputNumber, Select, Space, Tooltip } from "antd";
+import { Alert, Button, Checkbox, DatePicker, Form, InputNumber, Select, Space, Tooltip } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TEMPLATES } from "@/config/templates";
 import { defaultDateRange, type DataExtent } from "@/lib/data/data-extent";
 import type { Yyyymmdd } from "@/lib/data/types";
 import { toUtcIso } from "@/lib/data/yyyymmdd";
-import type { ReportQuery } from "@/lib/url-state/codec";
+import { queryIssues, type ReportQuery } from "@/lib/url-state/codec";
 import { DimensionFilterRow } from "./DimensionFilterRow";
 import { MetricFilterRow } from "./MetricFilterRow";
 import {
@@ -53,7 +53,12 @@ interface Props {
 export function ReportForm({ query, extent, running, onRun, onDraft }: Props) {
   const [draft, setDraft] = useState<ReportDraft>(() => draftFromQuery(query, extent && defaultDateRange(extent)));
   const update = (patch: Partial<ReportDraft>) => setDraft((current) => ({ ...current, ...patch }));
-  const runnable = queryFromDraft(draft);
+  // A query the link cannot carry whole would be read back without its filters: it is refused, never trimmed.
+  const { runnable, problems } = useMemo(() => {
+    const asked = queryFromDraft(draft);
+    const found = asked ? queryIssues(asked) : [];
+    return { runnable: found.length === 0 ? asked : null, problems: found };
+  }, [draft]);
   useEffect(() => onDraft?.(runnable));
   const outsideData = (day: Dayjs) => !extent || fromDayjs(day) < extent.first || fromDayjs(day) > extent.last;
 
@@ -129,6 +134,16 @@ export function ReportForm({ query, extent, running, onRun, onDraft }: Props) {
           ))}
         </div>
       </Form.Item>
+      {problems.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="This report cannot be run until the filters are shortened"
+          description={<ul style={{ margin: 0, paddingInlineStart: 20 }}>{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
+          data-testid="form-problems"
+        />
+      )}
       <Button type="primary" loading={running} disabled={!runnable || !extent} onClick={() => runnable && onRun(runnable)}>
         Run Report
       </Button>

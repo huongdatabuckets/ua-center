@@ -11,8 +11,9 @@ import { useGameData } from "./useGameData";
 import { useReportState } from "./useReportState";
 
 export function CampaignIntel({ gameId }: { gameId: string }) {
-  const gameData = useGameData(gameId);
-  const state = useReportState(gameId, gameData);
+  const state = useReportState(gameId, useGameData(gameId));
+  // The form follows the data the report on screen was read against.
+  const { gameData } = state;
   const extent = gameData.status === "ready" ? gameData.extent : null;
   // What the form would run right now. Refresh uses it, so a changed Store fee or filter is not silently ignored.
   const draft = useRef<ReportQuery | null>(null);

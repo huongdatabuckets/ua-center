@@ -5,6 +5,7 @@ import {
   decodeReportState,
   encodeBase64Json,
   encodeReportState,
+  queryIssues,
   type ReportQuery,
   type ReportView,
 } from "./codec";
@@ -185,5 +186,44 @@ describe("hostile links", () => {
     const { view, issues } = decodeReportState(new URLSearchParams({ sort: "spend:asc,spend:desc" }));
     expect(view.sort).toEqual(DEFAULT_VIEW.sort);
     expect(issues[0]).toMatch(/^sort:/);
+  });
+});
+
+describe("queryIssues", () => {
+  const query = (dimensionFilters: ReportQuery["dimensionFilters"]): ReportQuery => ({
+    templateId: "super",
+    from: 20261210,
+    to: 20261217,
+    storeFeePct: 0,
+    dimensionFilters,
+    metricFilters: [],
+  });
+  const campaigns = (values: string[]) => query([{ dimension: "campaign", op: "equals", values }]);
+
+  test("a query the link carries whole has no issue", () => {
+    expect(queryIssues(campaigns(["x".repeat(256)]))).toEqual([]);
+    expect(queryIssues(query([]))).toEqual([]);
+  });
+
+  test("a filter value over 256 characters is refused by name instead of dropped", () => {
+    expect(queryIssues(campaigns(["x".repeat(257)]))).toEqual(["Filters: values must be at most 256 characters"]);
+  });
+
+  test("more than 200 values in one line is refused", () => {
+    expect(queryIssues(campaigns(Array.from({ length: 201 }, (_, i) => `c${i}`)))).toEqual(["Filters: at most 200 values"]);
+  });
+
+  test("values that together are too long for the link are refused", () => {
+    const names = Array.from({ length: 120 }, (_, i) => `campaign_${String(i).padStart(3, "0")}_${"n".repeat(40)}`);
+
+    expect(queryIssues(campaigns(names))).toEqual(["Filters: too many or too long values to fit in the link"]);
+  });
+
+  test("what is refused is exactly what decoding would have dropped", () => {
+    const asked = campaigns(["x".repeat(257)]);
+    const readBack = decodeReportState(encodeReportState(asked, DEFAULT_VIEW)).query;
+
+    expect(readBack?.dimensionFilters).toEqual([]);
+    expect(queryIssues(asked)).not.toEqual([]);
   });
 });

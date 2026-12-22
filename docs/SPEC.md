@@ -63,6 +63,7 @@ Theo đúng số đo trong `COSTCENTER-UI.md`:
 - Tô màu: data bar / heatmap theo bảng hue, so với các dòng cùng cấp cùng cha; dòng Total không tô. Chữ trắng khi ô đậm.
 - Định dạng số đúng như `COSTCENTER-UI.md` (tiền ≥ 1,000 không lẻ, dưới 1,000 tối đa 3 lẻ…).
 - Ô trống khi không có số (không hiện 0 cho tỉ lệ chia 0, không hiện N/A).
+- Form không chạy truy vấn mà link không chứa nguyên vẹn được (giá trị lọc dài quá 256 ký tự, quá 200 giá trị một dòng, quá 20 dòng lọc, hoặc tổng quá dài cho link): Run Report bị khoá và form ghi rõ điều kiện nào vượt giới hạn. Không bao giờ tự bỏ điều kiện rồi chạy rộng hơn.
 - Dòng **Total** ghim dưới. Khi lọc số trong một cột (phễu ở header hoặc tab Filters), Total = tổng các dòng cấp trên cùng còn lại sau lọc (cộng dòng lá, mỗi lá một lần, rồi mới chia), trên màn hình và trong CSV. Bộ lọc cột này không lưu vào URL.
 - Phân trang theo dòng cấp cao nhất: 50 / trang, chọn 10 / 20 / 30 / 50 / 100.
 - Dòng cao 41px, header 48px, font bảng IBM Plex Sans 14px (tải bằng `next/font/google`).
@@ -76,6 +77,8 @@ Theo đúng số đo trong `COSTCENTER-UI.md`:
 Khung bảng phủ toàn cửa sổ (position fixed, z-index trên sider), gồm thanh công cụ + bảng + phân trang. Icon đổi thành compress ("Zoom out"); Esc hoặc bấm lại để thoát. Giữ nguyên trạng thái mở nhóm, cuộn, sắp xếp.
 
 #### Export CSV
+Khi bỏ hết Row Groups, bảng là các dòng chi tiết: bốn cột Date, Ad Network, Campaign, Country hiện ra (ghim trái) để phân biệt từng dòng, và CSV xuất đủ các dòng đó kèm bốn cột này; dòng cuối ghi `Total` ở cột đầu.
+
 Nút Export chỉ bật khi báo cáo trên màn hình đã tải xong cho đúng truy vấn hiện tại (trong lúc tải, bảng còn hiện số của báo cáo trước nên không cho xuất).
 
 Xuất đúng những gì đang thấy: các cột đang hiện, theo thứ tự hiện, dòng đã lọc và sắp xếp, dữ liệu theo cấp đang mở (giống AG Grid `exportDataAsCsv` với `processRowGroupCallback`), số thô chưa định dạng, có dòng Total. Tên file `<game>_campaign_<from>_<to>.csv`.

@@ -10,7 +10,7 @@ import { cellPaint, type PaintColors } from "@/lib/metrics/color";
 import { metricValue } from "@/lib/metrics/derive";
 import { formatMetric } from "@/lib/metrics/format";
 import { GROUP_SORT_ID, type SortItem } from "@/lib/url-state/codec";
-import { isTotalNode } from "./export";
+import { dimensionText, isTotalNode } from "./export";
 import { metricColumnOrder, siblingMaxOf, type GroupAgg } from "./grid-model";
 import { MetricCell } from "./MetricCell";
 import { MetricHeader } from "./headers";
@@ -76,14 +76,29 @@ function metricColumn(metric: MetricDef, hide: boolean, sort: readonly SortItem[
   };
 }
 
-/** Grouping dimensions: never shown as columns, only dragged into Row Groups. */
+const DIMENSION_COLUMN_WIDTH = 180;
+
+export const isDimensionColumn = (colId: string): colId is GroupDimension => (GROUP_DIMENSIONS as readonly string[]).includes(colId);
+const dimensionPlace = (dimension: string, node: IRowNode | null | undefined) => ({ isTotal: isTotalRow(node), isFirst: dimension === GROUP_DIMENSIONS[0] });
+/** What a dimension column shows, on screen and in the CSV. */
+export const dimensionCellText = (dimension: string, value: unknown, node: IRowNode | null | undefined): string =>
+  dimensionText(dimension, value, dimensionPlace(dimension, node));
+
+/**
+ * Grouping dimensions: dragged into Row Groups, and hidden while any of them groups the table. With no Row Groups
+ * left the table is the leaf rows, and these columns are what tells one line from another.
+ */
 function dimensionColumn(dimension: GroupDimension, groups: readonly GroupDimension[]): ColDef<LeafRow> {
   const index = groups.indexOf(dimension);
   return {
     colId: dimension,
     field: dimension,
     headerName: GROUP_LABELS[dimension],
-    hide: true,
+    hide: groups.length > 0,
+    pinned: "left",
+    width: DIMENSION_COLUMN_WIDTH,
+    // On screen the Total row leaves these cells empty (AG Grid shows only summed columns there); the CSV names it.
+    valueFormatter: ({ value, node }) => dimensionCellText(dimension, value, node),
     lockVisible: true,
     suppressColumnsToolPanel: false,
     enableRowGroup: true,

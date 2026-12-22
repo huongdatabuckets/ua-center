@@ -103,3 +103,33 @@ test("Refresh runs what the form shows: a changed Store fee is not ignored", asy
   await expect(groupCells(page, 0).first()).toBeVisible();
   await expect(toolbar(page).getByRole("button", { name: "Export CSV" })).toBeEnabled();
 });
+
+test("with every Row Group removed the table and the CSV list the detail rows by Date, Ad Network, Campaign and Country", async ({ page }) => {
+  await runReport(page);
+  await page.getByRole("tab", { name: "Columns" }).click();
+  const rowGroups = page.getByRole("listbox", { name: "Row Groups" });
+  for (const label of ["Date", "Country", "Campaign", "Ad Network"]) {
+    const item = rowGroups.getByRole("option", { name: new RegExp(`^${label}\\.`) });
+    await item.focus();
+    await item.press("Delete");
+  }
+  await expect(page).toHaveURL(/groupBy=(&|$)/);
+  await page.getByRole("tab", { name: "Columns" }).click();
+
+  // On screen each line is named by its dimensions.
+  const firstRow = page.locator(".ag-row-level-0").first();
+  await expect(firstRow.locator('[col-id="network"]')).toHaveText(/applovin|unity/);
+  await expect(firstRow.locator('[col-id="date"]')).toHaveText(/^2026-12-\d\d$/);
+
+  const [download] = await Promise.all([page.waitForEvent("download"), toolbar(page).getByRole("button", { name: "Export CSV" }).click()]);
+  const lines = (await readFile((await download.path())!, "utf8")).trim().split(/\r?\n/);
+
+  expect(lines[0]).toMatch(/^"Date","Ad Network","Campaign","Country","Cost"/);
+  // Every detail row of the range, then the Total.
+  expect(lines).toHaveLength(inDefaultRange.length + 2);
+  expect(lines[1]).toMatch(/^"2026-12-\d\d","(applovin|unity)","[A-Z_]+","(US|VN)",/);
+  const costOf = (line: string) => Number(line.split(",")[4]!.replaceAll('"', ""));
+  const total = lines.at(-1)!;
+  expect(total).toMatch(/^"Total","","","",/);
+  expect(lines.slice(1, -1).reduce((sum, line) => sum + costOf(line), 0)).toBeCloseTo(costOf(total), 4);
+});

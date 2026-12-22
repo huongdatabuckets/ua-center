@@ -29,7 +29,7 @@ import type { CampaignStatus } from "@/lib/metrics/campaign-status";
 import { DARK_PAINT, LIGHT_PAINT } from "@/lib/metrics/color";
 import type { SortItem } from "@/lib/url-state/codec";
 import { ensureAgGridSetup } from "./ag-setup";
-import { AGG_FUNCS, MAIN_MENU_ITEMS, buildColumnDefs, groupColumnSort, isTotalRow } from "./column-defs";
+import { AGG_FUNCS, MAIN_MENU_ITEMS, buildColumnDefs, dimensionCellText, groupColumnSort, isDimensionColumn, isTotalRow } from "./column-defs";
 import { csvSafe, exportGroupLabel, skipInExport, type ExportNode } from "./export";
 import { filteredTotal, sameTotal, type FilteredNode } from "./filtered-total";
 import { ACC, groupAgg, type GroupAgg } from "./grid-model";
@@ -117,7 +117,11 @@ function exportCsv(api: GridApi<LeafRow>, fileName: string): void {
     shouldRowBeSkipped: ({ node }) => skipInExport(asExportNode(node)),
     processRowGroupCallback: ({ node }) => csvSafe(exportGroupLabel(asExportNode(node))),
     // Raw numbers, not the formatted cell text ("$1,079" → 1079.2); text is defused against formula injection.
-    processCellCallback: ({ value }) => (typeof value === "number" ? String(value) : csvSafe(String(value ?? ""))),
+    processCellCallback: ({ value, node, column }) => {
+      const colId = column.getColId();
+      if (isDimensionColumn(colId)) return csvSafe(dimensionCellText(colId, value, node));
+      return typeof value === "number" ? String(value) : csvSafe(String(value ?? ""));
+    },
   });
 }
 

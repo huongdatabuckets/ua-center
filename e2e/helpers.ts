@@ -20,12 +20,12 @@ export const LEAVES: SyntheticLeaf[] = makeSyntheticLeaves({
 
 export const inDefaultRange = LEAVES.filter((r) => Number(r.date) >= DEFAULT_FROM && Number(r.date) <= LAST_DATE);
 
-export async function openWithUploadedCsv(page: Page) {
+export async function openWithUploadedCsv(page: Page, leaves: readonly SyntheticLeaf[] = LEAVES) {
   await page.goto("/");
   await page.getByTestId("game-card-slicemaster").locator('input[type="file"]').setInputFiles({
     name: "slicemaster.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from(toCsv(LEAVES)),
+    buffer: Buffer.from(toCsv([...leaves])),
   });
   await expect(page.getByText(/rows loaded for Slice Master/)).toBeVisible();
   // Client-side navigation keeps the uploaded CSV, which lives in memory for the session.
