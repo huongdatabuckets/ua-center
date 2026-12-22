@@ -29,6 +29,9 @@ const REQUEST_TIMEOUT_MS = 180_000;
 /** Upstream error text shown to the user is cut to this length. */
 const MAX_MESSAGE_LENGTH = 300;
 
+/** The token can also write on Databuckets; the app only ever runs a query and reads its result. */
+const ALLOWED_TOOLS: ReadonlySet<string> = new Set(["run_query", "fetch_results"]);
+
 const defaultSleep: SleepFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const short = (text: string) => (text.length > MAX_MESSAGE_LENGTH ? `${text.slice(0, MAX_MESSAGE_LENGTH)}…` : text);
@@ -142,6 +145,7 @@ export async function createMcpSession({ url, token, fetchFn = fetch, sleep = de
 
   return {
     async callTool(name, args) {
+      if (!ALLOWED_TOOLS.has(name)) throw new DataLoadError("UNSUPPORTED", `the app does not call the Databuckets tool "${name}"`);
       return readToolResult(name, await request("tools/call", { name, arguments: args }));
     },
   };

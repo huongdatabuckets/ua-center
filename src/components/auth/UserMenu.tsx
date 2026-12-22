@@ -1,15 +1,15 @@
 "use client";
 
-import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
+import { KeyOutlined, LogoutOutlined, UserOutlined } from "@ant-design/icons";
 import { Avatar, Dropdown, Space, Typography } from "antd";
 import { useEffect, useState } from "react";
 
-import { LOGIN_PATH } from "@/lib/auth/next-path";
+import { LOGIN_PATH, TOKEN_PATH } from "@/lib/auth/next-path";
 
 /** Shown while sign-in is off (tests, or a sign-in layer in front of the app). */
 const TEAM_LABEL = "UA Team";
 
-/** The signed-in email with a sign-out menu; a neutral team label when the app runs without sign-in. */
+/** The signed-in email (a neutral team label when the app runs without sign-in) with the token page and sign-out. */
 export function UserMenu() {
   const [email, setEmail] = useState<string | null>(null);
 
@@ -33,9 +33,12 @@ export function UserMenu() {
       <Typography.Text>{email ?? TEAM_LABEL}</Typography.Text>
     </Space>
   );
-  if (!email) return label;
+  const items = [
+    { key: "token", icon: <KeyOutlined />, label: <a href={TOKEN_PATH}>MCP token</a> },
+    ...(email ? [{ key: "sign-out", icon: <LogoutOutlined />, label: "Sign out", onClick: signOut }] : []),
+  ];
   return (
-    <Dropdown menu={{ items: [{ key: "sign-out", icon: <LogoutOutlined />, label: "Sign out", onClick: signOut }] }} trigger={["click"]}>
+    <Dropdown menu={{ items }} trigger={["click"]}>
       <a onClick={(event) => event.preventDefault()} style={{ cursor: "pointer" }}>
         {label}
       </a>

@@ -66,6 +66,16 @@ describe("createMcpSession", () => {
     expect(calls[2]!.headers["Mcp-Session-Id"]).toBe("s-1");
   });
 
+  test("calls only the two read tools, never another tool the token would allow", async () => {
+    const { fetchFn, calls } = fakeServer(() => ({ body: textResult({}), sse: true }));
+    const session = await createMcpSession({ url: URL_, token: TOKEN, fetchFn });
+
+    await expect(session.callTool("save_insight", {})).rejects.toMatchObject({ code: "UNSUPPORTED" });
+    await session.callTool("fetch_results", { result_id: "r1" });
+
+    expect(calls.filter((c) => c.message.method === "tools/call").map((c) => c.message.params?.name)).toEqual(["fetch_results"]);
+  });
+
   test("refuses a non-https endpoint before sending the token", async () => {
     const { fetchFn } = fakeServer(() => ({ body: {} }));
     await expect(createMcpSession({ url: "http://mcp.example.test/mcp", token: TOKEN, fetchFn })).rejects.toThrow(/https/);
@@ -82,7 +92,7 @@ describe("createMcpSession", () => {
   test("a JSON-RPC error becomes UPSTREAM", async () => {
     const { fetchFn } = fakeServer(() => ({ body: { error: { code: -32602, message: "unknown tool" } } }));
     const session = await createMcpSession({ url: URL_, token: TOKEN, fetchFn });
-    await expect(session.callTool("nope", {})).rejects.toMatchObject({ code: "UPSTREAM", message: "Databuckets MCP tools/call failed: unknown tool" });
+    await expect(session.callTool("run_query", {})).rejects.toMatchObject({ code: "UPSTREAM", message: "Databuckets MCP tools/call failed: unknown tool" });
   });
 
   test("a short 429 is waited out and retried once", async () => {
@@ -97,14 +107,14 @@ describe("createMcpSession", () => {
     const sleep = vi.fn(async () => {});
     const session = await createMcpSession({ url: URL_, token: TOKEN, fetchFn, sleep });
 
-    expect(await session.callTool("t", {})).toEqual({ ok: 1 });
+    expect(await session.callTool("run_query", {})).toEqual({ ok: 1 });
     expect(sleep).toHaveBeenCalledWith(3000);
   });
 
   test("a long 429 goes back to the user as RATE_LIMITED", async () => {
     const { fetchFn } = fakeServer(() => ({ status: 429, headers: { "Retry-After": "60" } }));
     const session = await createMcpSession({ url: URL_, token: TOKEN, fetchFn });
-    await expect(session.callTool("t", {})).rejects.toMatchObject({ code: "RATE_LIMITED", message: "Databuckets is busy, try again in 60 s" });
+    await expect(session.callTool("run_query", {})).rejects.toMatchObject({ code: "RATE_LIMITED", message: "Databuckets is busy, try again in 60 s" });
   });
 
   test("a network failure becomes UPSTREAM", async () => {

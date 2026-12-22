@@ -20,7 +20,7 @@ Mỗi dòng kết quả là một ô lá: **network × campaign × country × da
 3. App đọc mọi file trong `data/` (khai báo trong `data/games.json`) và cho nạp thêm file bằng nút "Nạp CSV".
 
 ### Phase 2: Databuckets MCP
-Server lấy số qua MCP của Databuckets (`DATABUCKETS_MCP_URL`, vd `https://a0.databuckets.com/mcp`, giao thức MCP Streamable HTTP), xác thực bằng `Authorization: Bearer <DATABUCKETS_MCP_TOKEN>`. Mỗi token gắn với một organization.
+Server lấy số qua MCP của Databuckets (`DATABUCKETS_MCP_URL`, vd `https://a0.databuckets.com/mcp`, giao thức MCP Streamable HTTP), xác thực bằng `Authorization: Bearer <token MCP của người đang xem>`. Mỗi token gắn với một organization.
 
 Luồng app:
 1. QueryModel của insight mỗi game lưu sẵn ở `queries/<gameId>.json` (`{insight_id, insight_name, modified_date, query}`), chép bằng nút Copy QueryModel trên insight. Insight đổi logic thì chép lại file này. Server kiểm `insight_id` khớp `games.json`.
@@ -36,17 +36,21 @@ Luồng app:
 5. Bảng `{columns, rows}` đọc bằng `parseLeafTable`, dùng chung kiểm cột và chuẩn hoá (`toLeafRow`) với file CSV xuất tay Phase 1. Nhờ vậy tên cột, golden test và mọi phần tính số dùng chung.
 6. 429: chờ `Retry-After` rồi thử lại một lần nếu ≤ 20 giây; lâu hơn thì trả 429 cho trình duyệt với câu "Databuckets is busy, try again in N s". Token sai (401/403) báo "Databuckets MCP refused the token".
 
-Trình duyệt (`ApiSource`, bật khi server có cả `DATABUCKETS_MCP_URL` và `DATABUCKETS_MCP_TOKEN`):
+Trình duyệt (`ApiSource`, bật khi server có `DATABUCKETS_MCP_URL`):
 - Mở trang thì tải một lần **31 ngày gần nhất** (tới hôm nay, UTC) để có khoảng ngày cho Date Range, giá trị cho "Enter filters" và trạng thái campaign. Mọi Run Report trong 31 ngày đó cắt từ dữ liệu đã tải, không gọi lại Databuckets. Đúng số vì cohort của một ngày chỉ phụ thuộc ngày cài của nó, và query luôn lấy doanh thu tới 31 ngày sau `to`.
 - Khoảng ngày bắt đầu trước cửa sổ (vd link chia sẻ cũ) thì gọi `/api/report` đúng khoảng đó.
 - Chưa cấu hình MCP: app vẫn đọc CSV trong `data/` như Phase 1. "Load CSV" dùng được ở cả hai chế độ.
 
 Khác giao diện Databuckets ở một điểm: Databuckets dựng bảng nhiều cấp (Nested) bằng cách chạy thêm một query cho mỗi cấp cha. Campaign Center chỉ chạy **một** query ở mức lá rồi tự gộp trên trình duyệt, nên mở nhóm, đổi Row Groups, Total, mini chart không phải gọi lại.
 
-Token:
-- Bây giờ: một token MCP cho cả app, trong `.env.local` phía server.
-- `/api/report` cần đăng nhập và có giới hạn tần suất, xem "Đăng nhập và quyền" bên dưới.
-- Mỗi game cần token của org chứa insight (`orgId` trong `data/games.json`). Game ở org khác cần thêm cấu hình (OPEN-QUESTIONS #27).
+Token (mỗi người một token, `src/server/auth/mcp-token*.ts`):
+- Server chỉ giữ địa chỉ MCP (`DATABUCKETS_MCP_URL`). Không còn token chung của app.
+- Mỗi người xem nhập **token MCP của mình** một lần ở trang `/token` (menu tài khoản → "MCP token"). Server gọi Databuckets để kiểm token (mở một phiên MCP), đúng thì lưu vào cookie `ua_mcp`: HttpOnly, SameSite=Lax, 180 ngày, mã hoá AES-256-GCM bằng khoá rút từ `AUTH_SECRET`, gắn với email người lưu nên cookie của người này không mở được trong phiên của người khác. Token không bao giờ trả lại trình duyệt ở dạng đọc được và không ghi log.
+- `/api/report` đọc token từ cookie của chính request. Chưa có token dùng được thì trả **428**; trình duyệt mở trang `/token?next=<trang đang xem>` rồi quay lại sau khi lưu.
+- `POST /api/mcp-token` (lưu) và `DELETE /api/mcp-token` (xoá) chỉ nhận request từ chính trang của app, cần đăng nhập, 10 lần lưu / 15 phút mỗi tài khoản.
+- Mỗi token chỉ thấy organization của nó. Người xem game ở organization khác cần token của organization đó (OPEN-QUESTIONS #27).
+- App chỉ gọi hai tool đọc `run_query` và `fetch_results`; tool khác bị chặn ngay trong client dù token có quyền ghi.
+- `AUTH_SECRET` bắt buộc cả khi `AUTH_DISABLED=1` (để mã hoá cookie token). Đổi `AUTH_SECRET` thì mọi người phải nhập lại token.
 
 ### Đăng nhập và quyền (`src/server/auth/`, `src/proxy.ts`)
 - Mọi trang, API và file `/data/*.csv` đều cần đăng nhập. Chưa đăng nhập: mở trang thì chuyển sang `/login?next=...`, gọi API thì nhận 401. `/api/report` kiểm phiên lần nữa ngay trong route.
@@ -56,15 +60,10 @@ Token:
 - Giới hạn tần suất: đăng nhập sai 10 lần / 15 phút theo email và theo địa chỉ; `/api/report` 60 lần / 5 phút mỗi tài khoản. Sau reverse proxy thì đặt `TRUSTED_PROXY_HOPS`.
 - Cấu hình thiếu hoặc sai: app chặn mọi thứ (503), không bao giờ mở toang. `AUTH_DISABLED=1` tắt đăng nhập, chỉ dùng cho test, chạy local, hoặc khi đã có lớp đăng nhập khác đứng trước.
 
-### Sau này: token MCP theo từng người (chưa làm)
-- Người dùng đăng nhập vào app (đã có, xem trên).
-- Lần đầu nhập **API Token MCP** của mình (một lần). Token lưu phía server, gắn với tài khoản đã đăng nhập, không trả lại trình duyệt, không ghi log.
-- Mọi truy vấn vẫn đi qua MCP như trên, chỉ đổi token của app thành token của người dùng. Phần tính số, gộp nhóm, giao diện, `/api/report` không đổi.
-
 ### Cache (bắt buộc)
 - `CachedSource` bọc ngoài nguồn MCP: cùng game + khoảng ngày + bộ lọc trong 10 phút trả lại một kết quả; request trùng đang chạy dùng chung một lần gọi; lỗi không cache; giữ tối đa 50 mục, bỏ mục cũ nhất.
 - Trình duyệt tải sẵn 31 ngày một lần rồi cắt tại chỗ, nên Run Report, mở nhóm, đổi Row Groups không gọi lại Databuckets.
-- Khi có token theo người dùng: khoá cache phải có thêm định danh người dùng (hoặc org của token), để một người không nhận số mà token của mình không được xem (OPEN-QUESTIONS #29).
+- Mỗi token có nguồn và cache riêng (khoá là sha256 của token, giữ tối đa 50 token, bỏ token lâu không dùng nhất): không ai nhận số mà token của mình không lấy. Người dùng chung một token thì dùng chung cache.
 - Cache hiện nằm trong bộ nhớ của một tiến trình server: khởi động lại là mất. Cần cache dùng chung giữa nhiều máy chủ hay giữ lâu hơn (vd ngày cũ hầu như không đổi) thì quyết định khi deploy.
 
 ## Cột bảng lá (alias trong insight)

@@ -13,7 +13,8 @@ const GAME: GameInfo = {
   insightId: 81523,
   files: [],
 };
-const CONFIGURED = { mcpUrl: "https://databuckets.example.test/", mcpToken: MCP_TOKEN };
+const CONFIGURED = { mcpUrl: "https://databuckets.example.test/" };
+const VIEWER = { games: null, limitKey: "tester", mcpToken: MCP_TOKEN };
 const OK_QUERY = "game=slicemaster&from=20261129&to=20261217";
 
 function deps(overrides: Partial<ReportApiDeps> = {}, load: DataSource["load"] = async () => [] as LeafRow[]) {
@@ -23,7 +24,7 @@ function deps(overrides: Partial<ReportApiDeps> = {}, load: DataSource["load"] =
     source,
     createSource,
     deps: {
-      authorize: () => ({ games: null, limitKey: "tester" }),
+      authorize: () => VIEWER,
       allow: () => true,
       readEnv: () => CONFIGURED,
       loadGames: async () => [GAME],
@@ -41,9 +42,9 @@ const call = async (d: ReportApiDeps, query: string) => {
 
 describe("/api/report handler", () => {
   test.each([
-    [{ mcpUrl: undefined, mcpToken: MCP_TOKEN }],
-    [{ mcpUrl: CONFIGURED.mcpUrl, mcpToken: "" }],
-    [{ mcpUrl: undefined, mcpToken: undefined }],
+    [{ mcpUrl: undefined }],
+    [{ mcpUrl: "" }],
+    [{ mcpUrl: "   " }],
   ])("returns 501 while Databuckets is not configured (%j)", async (env) => {
     const { deps: d, createSource } = deps({ readEnv: () => env });
 
@@ -74,8 +75,21 @@ describe("/api/report handler", () => {
     expect(limited.createSource).not.toHaveBeenCalled();
   });
 
+  test("answers 428 until the viewer has entered their MCP token, and uses that token for the source", async () => {
+    const without = deps({ authorize: () => ({ ...VIEWER, mcpToken: null }) });
+    const withToken = deps();
+
+    const { status, body } = await call(without.deps, OK_QUERY);
+    await call(withToken.deps, OK_QUERY);
+
+    expect(status).toBe(428);
+    expect(body.error).toMatch(/MCP token/);
+    expect(without.createSource).not.toHaveBeenCalled();
+    expect(withToken.createSource).toHaveBeenCalledWith({ mcpUrl: CONFIGURED.mcpUrl, mcpToken: MCP_TOKEN }, [GAME]);
+  });
+
   test("a game the viewer may not open is answered like an unknown game", async () => {
-    const { deps: d, createSource } = deps({ authorize: () => ({ games: ["othergame"], limitKey: "tester" }) });
+    const { deps: d, createSource } = deps({ authorize: () => ({ ...VIEWER, games: ["othergame"] }) });
 
     const { status, body } = await call(d, OK_QUERY);
 

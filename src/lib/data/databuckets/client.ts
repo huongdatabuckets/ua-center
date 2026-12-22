@@ -10,7 +10,7 @@ export type { FetchFn, SleepFn } from "./mcp-session";
 export interface DatabucketsClientOptions {
   /** Databuckets MCP endpoint (DATABUCKETS_MCP_URL), e.g. https://a0.databuckets.com/mcp. */
   readonly url: string;
-  /** MCP token of the organization (DATABUCKETS_MCP_TOKEN), sent as Authorization: Bearer. */
+  /** The viewer's own MCP token (entered at /token), sent as Authorization: Bearer. */
   readonly token: string;
   readonly fetchFn?: FetchFn;
   readonly sleep?: SleepFn;

@@ -24,6 +24,7 @@ export interface ApiSourceOptions {
 const CODE_BY_STATUS: Readonly<Record<number, DataLoadErrorCode>> = {
   400: "INVALID_PARAMS",
   404: "GAME_NOT_FOUND",
+  428: "UNSUPPORTED",
   429: "RATE_LIMITED",
   501: "UNSUPPORTED",
 };

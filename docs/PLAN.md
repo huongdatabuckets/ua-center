@@ -41,7 +41,7 @@ Xong bước nào: `npm test && npm run build && npm run lint && npx tsc --noEmi
 | `databuckets/bind-variables.ts` | Hàm thuần: gắn `Install Range` [from, to], `Install Time` from → to+1, `Cohort Time` from → to+31, `Store fee %` = 0, Network / Campaign / Country vào `variable_values`; không sửa steps |
 | `databuckets/client.ts`, `mcp-session.ts` (`server-only`) | Phiên MCP (Streamable HTTP, JSON-RPC) tới Databuckets; `run_query` rồi đọc hết `fetch_results`; `fetch` truyền vào để test; header `Authorization: Bearer`; không log token |
 | `databuckets/databuckets-source.ts` (`server-only`) | `DataSource` theo luồng `DATA.md` Phase 2: QueryModel đã lưu → gắn biến → MCP → `parseLeafTable` |
-| `src/app/api/report/route.ts` | Kiểm tham số; thiếu `DATABUCKETS_MCP_URL` hoặc `DATABUCKETS_MCP_TOKEN` → **501** `{ success:false, data:null, error }`. Trình duyệt chỉ gọi route này |
+| `src/app/api/report/route.ts` | Kiểm tham số; thiếu `DATABUCKETS_MCP_URL` → **501**, người xem chưa nhập token MCP → **428** `{ success:false, data:null, error }`. Trình duyệt chỉ gọi route này |
 | `.env.example` | Tên biến môi trường, không có giá trị thật |
 
 Test viết trước:

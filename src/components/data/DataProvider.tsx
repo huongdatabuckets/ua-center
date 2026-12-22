@@ -4,6 +4,7 @@
 // configured, otherwise CSV snapshots under /data (copied by scripts/copy-data.mjs); plus CSVs the user loads with
 // "Load CSV" for this session. Pages read data only through useDataSource().
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { TOKEN_REQUIRED_STATUS, tokenPath } from "@/lib/auth/next-path";
 import { ApiSource } from "@/lib/data/api-source";
 import { CsvSnapshotSource, parseLeafCsv } from "@/lib/data/csv-snapshot-source";
 import { DataLoadError, type DataSource } from "@/lib/data/types";
@@ -30,6 +31,8 @@ const DataContext = createContext<DataContextValue | null>(null);
 
 async function fetchJson(url: string): Promise<{ status: number; body: unknown }> {
   const response = await fetch(url, { cache: "no-store" });
+  // No usable MCP token yet: open the token page and come back to this page once it is saved.
+  if (response.status === TOKEN_REQUIRED_STATUS) window.location.assign(tokenPath(`${window.location.pathname}${window.location.search}`));
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 

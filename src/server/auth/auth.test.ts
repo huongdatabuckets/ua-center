@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { safeNext } from "@/lib/auth/next-path";
+import { safeNext, tokenPath } from "@/lib/auth/next-path";
 
 import { readAuthConfig, type AuthConfig } from "./config";
 import { decideAccess, isGameDenied, sessionFor, viewerFor } from "./guard";
@@ -148,8 +148,16 @@ describe("decideAccess", () => {
 describe("safeNext", () => {
   test("accepts internal paths only", () => {
     expect(safeNext(`${PAGE}?view=country`)).toBe(`${PAGE}?view=country`);
-    for (const bad of [null, "", "https://evil.example", "//evil.example", "/\\evil.example", "apps", "/a\nb", "/login", "/login?next=/x", `/${"a".repeat(3000)}`]) {
+    for (const bad of [null, "", "https://evil.example", "//evil.example", "/\\evil.example", "apps", "/a\nb", "/login", "/login?next=/x", "/token", "/token?next=/x", `/${"a".repeat(3000)}`]) {
       expect(safeNext(bad)).toBe("/");
     }
+  });
+});
+
+describe("tokenPath", () => {
+  test("carries an internal page to come back to, and nothing else", () => {
+    expect(tokenPath(`${PAGE}?view=country`)).toBe(`/token?next=${encodeURIComponent(`${PAGE}?view=country`)}`);
+    expect(tokenPath("/")).toBe("/token");
+    expect(tokenPath("https://evil.example")).toBe("/token");
   });
 });

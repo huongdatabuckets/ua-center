@@ -11,11 +11,11 @@ export const metadata: Metadata = {
   description: "Campaign Center for the UA team",
 };
 
-/** Live numbers from Databuckets when the server has Databuckets MCP configured (docs/DATA.md "Phase 2"). */
+/** Live numbers from Databuckets when the server has the MCP address; each viewer brings their own token (docs/DATA.md "Phase 2"). */
 async function liveDataConfigured(): Promise<boolean> {
   // Read per request, not at build time, so setting .env.local and restarting is enough.
   await connection();
-  return Boolean(process.env.DATABUCKETS_MCP_URL && process.env.DATABUCKETS_MCP_TOKEN);
+  return Boolean(process.env.DATABUCKETS_MCP_URL?.trim());
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

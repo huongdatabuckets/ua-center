@@ -1,19 +1,21 @@
 // Logic of GET /api/report, kept apart from the Next route so it can be tested with fake dependencies.
-// Contract: { success, data, error }. 401 without a session, 501 until Databuckets is configured. Never returns or
-// logs the MCP token.
+// Contract: { success, data, error }. 401 without a session, 501 until Databuckets is configured, 428 until the
+// viewer has entered their MCP token. Never returns or logs the token.
+import { TOKEN_REQUIRED_STATUS } from "@/lib/auth/next-path";
 import { DIMENSION_COLUMNS } from "./columns";
 import { DataLoadError, type DataLoadErrorCode, type DataSource, type GameInfo, type LoadParams } from "./types";
 import { daysBetween, parseYyyymmdd } from "./yyyymmdd";
 
 export interface DatabucketsEnv {
   readonly mcpUrl: string | undefined;
-  readonly mcpToken: string | undefined;
 }
 
 /** Who asks: the games they may load (null: every game) and the key their requests are counted under. */
 export interface ReportViewer {
   readonly games: readonly string[] | null;
   readonly limitKey: string;
+  /** The viewer's own Databuckets MCP token, or null until they enter one. */
+  readonly mcpToken: string | null;
 }
 
 export interface ReportApiDeps {
@@ -92,8 +94,10 @@ export function createReportHandler(deps: ReportApiDeps) {
     const viewer = deps.authorize(request);
     if (!viewer) return reply(401, null, "Sign in first");
     if (!deps.allow(viewer.limitKey)) return reply(429, null, "Too many report requests, try again in a few minutes");
-    const { mcpUrl, mcpToken } = deps.readEnv();
-    if (!mcpUrl || !mcpToken) return reply(501, null, "Databuckets MCP is not configured on this server");
+    const mcpUrl = deps.readEnv().mcpUrl?.trim();
+    if (!mcpUrl) return reply(501, null, "Databuckets MCP is not configured on this server");
+    const mcpToken = viewer.mcpToken;
+    if (!mcpToken) return reply(TOKEN_REQUIRED_STATUS, null, "Enter your Databuckets MCP token first");
     try {
       const { gameId, params } = parseRequest(new URL(request.url));
       const games = await deps.loadGames();
