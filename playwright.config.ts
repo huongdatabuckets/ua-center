@@ -24,8 +24,9 @@ export default defineConfig({
     command: PROD ? `npm run build && npx next start --port ${PORT}` : `npm run dev -- --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    // The e2e suite checks the report pages; sign-in has its own unit tests (src/server/auth).
-    env: { AUTH_DISABLED: "1" },
+    // The e2e suite checks the report pages on the CSV snapshots, whatever .env.local holds; sign-in and live
+    // data have their own unit tests (src/server/auth, src/lib/data).
+    env: { AUTH_DISABLED: "1", DATABUCKETS_MCP_URL: "" },
     timeout: PROD ? 300_000 : 120_000,
   },
 });
