@@ -1,5 +1,6 @@
 // Logic of GET /api/report, kept apart from the Next route so it can be tested with fake dependencies.
-// Contract: { success, data, error }. 501 until Databuckets is configured. Never returns or logs the MCP token.
+// Contract: { success, data, error }. 401 without a session, 501 until Databuckets is configured. Never returns or
+// logs the MCP token.
 import { DIMENSION_COLUMNS } from "./columns";
 import { DataLoadError, type DataLoadErrorCode, type DataSource, type GameInfo, type LoadParams } from "./types";
 import { daysBetween, parseYyyymmdd } from "./yyyymmdd";
@@ -9,7 +10,17 @@ export interface DatabucketsEnv {
   readonly mcpToken: string | undefined;
 }
 
+/** Who asks: the games they may load (null: every game) and the key their requests are counted under. */
+export interface ReportViewer {
+  readonly games: readonly string[] | null;
+  readonly limitKey: string;
+}
+
 export interface ReportApiDeps {
+  /** The signed-in viewer of the request, or null (answered 401). */
+  authorize(request: Request): ReportViewer | null;
+  /** false once the viewer has used up their report requests for now (answered 429). */
+  allow(limitKey: string): boolean;
   readEnv(): DatabucketsEnv;
   loadGames(): Promise<readonly GameInfo[]>;
   createSource(config: { mcpUrl: string; mcpToken: string }, games: readonly GameInfo[]): DataSource;
@@ -78,12 +89,17 @@ const isCrossSite = (request: Request) => request.headers.get("sec-fetch-site") 
 export function createReportHandler(deps: ReportApiDeps) {
   return async function handle(request: Request): Promise<Response> {
     if (isCrossSite(request)) return reply(403, null, "This report can only be loaded from the app itself");
+    const viewer = deps.authorize(request);
+    if (!viewer) return reply(401, null, "Sign in first");
+    if (!deps.allow(viewer.limitKey)) return reply(429, null, "Too many report requests, try again in a few minutes");
     const { mcpUrl, mcpToken } = deps.readEnv();
     if (!mcpUrl || !mcpToken) return reply(501, null, "Databuckets MCP is not configured on this server");
     try {
       const { gameId, params } = parseRequest(new URL(request.url));
       const games = await deps.loadGames();
-      if (!games.some((g) => g.id === gameId)) return reply(404, null, `unknown game "${gameId}"`);
+      // A game the viewer may not open is answered like one that does not exist.
+      const allowed = viewer.games === null || viewer.games.includes(gameId);
+      if (!allowed || !games.some((g) => g.id === gameId)) return reply(404, null, `unknown game "${gameId}"`);
       const rows = await deps.createSource({ mcpUrl, mcpToken }, games).load(gameId, params);
       return reply(200, rows, null);
     } catch (error) {

@@ -13,8 +13,9 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "tests/**/*.test.ts"],
     coverage: {
       provider: "v8",
-      include: ["src/lib/**", "src/config/**", "scripts/**"],
-      exclude: ["**/*.test.ts"],
+      include: ["src/lib/**", "src/config/**", "src/server/**", "scripts/**"],
+      // viewer.ts reads Next request cookies; hash-password.mts is an interactive prompt.
+      exclude: ["**/*.test.ts", "src/server/auth/viewer.ts", "scripts/hash-password.mts"],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
   },

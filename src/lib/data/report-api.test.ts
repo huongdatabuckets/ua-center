@@ -23,6 +23,8 @@ function deps(overrides: Partial<ReportApiDeps> = {}, load: DataSource["load"] =
     source,
     createSource,
     deps: {
+      authorize: () => ({ games: null, limitKey: "tester" }),
+      allow: () => true,
       readEnv: () => CONFIGURED,
       loadGames: async () => [GAME],
       createSource,
@@ -59,6 +61,26 @@ describe("/api/report handler", () => {
     const response = await createReportHandler(d)(request);
 
     expect(response.status).toBe(403);
+    expect(createSource).not.toHaveBeenCalled();
+  });
+
+  test("answers 401 without a session and 429 past the request limit, before touching Databuckets", async () => {
+    const signedOut = deps({ authorize: () => null });
+    const limited = deps({ allow: () => false });
+
+    expect((await call(signedOut.deps, OK_QUERY)).status).toBe(401);
+    expect((await call(limited.deps, OK_QUERY)).status).toBe(429);
+    expect(signedOut.createSource).not.toHaveBeenCalled();
+    expect(limited.createSource).not.toHaveBeenCalled();
+  });
+
+  test("a game the viewer may not open is answered like an unknown game", async () => {
+    const { deps: d, createSource } = deps({ authorize: () => ({ games: ["othergame"], limitKey: "tester" }) });
+
+    const { status, body } = await call(d, OK_QUERY);
+
+    expect(status).toBe(404);
+    expect(body.error).toMatch(/unknown game/);
     expect(createSource).not.toHaveBeenCalled();
   });
 

@@ -18,6 +18,7 @@ Next.js (App Router) + TypeScript strict, Ant Design 5, AG Grid Enterprise (them
 
 ## Kiến trúc
 - `src/lib/data/`: `DataSource` + `CsvSnapshotSource` (Phase 1). Phase 2: `DatabucketsSource` (`databuckets/`) chạy insight qua MCP sau API route `/api/report` phía server; token trong `.env.local`, không bao giờ ra trình duyệt.
+- `src/server/auth/`, `src/server/http/`, `src/proxy.ts`: đăng nhập (mật khẩu hoặc Google Workspace), phiên trong cookie HttpOnly, quyền theo game (`AUTH_GAMES`), giới hạn tần suất. Mang từ ABI Hub sang. Mọi trang, API và file `/data/*.csv` đều qua `proxy.ts`; API route kiểm phiên lần nữa. Chạy local hoặc test không cần đăng nhập thì đặt `AUTH_DISABLED=1`.
 - `src/lib/metrics/`: registry chỉ số + gộp nhóm + độ chín cohort + store fee + trạng thái campaign. Hàm thuần, không phụ thuộc React, có unit test.
 - `src/config/`: `metrics.ts` (registry), `templates.ts` (mẫu cột "Super"), `networks.ts` (tên, màu network), `games.ts`.
 - `src/components/report-grid/`: mọi thứ liên quan AG Grid (cột, ô, tô màu, header, side bar, export). Phần khác của app không import thẳng AG Grid.
@@ -35,7 +36,8 @@ Next.js (App Router) + TypeScript strict, Ant Design 5, AG Grid Enterprise (them
 
 ## Lệnh
 - `npm run dev` → http://localhost:3000
-- `npm test` (Vitest), `npm run e2e` (Playwright)
+- `npm test` (Vitest), `npm run e2e` (Playwright), `npm run test:perf` (hai test đo thời gian, chạy khi máy rảnh)
+- `npm run auth:hash -- ten@example.com`: tạo một mục `email=chuỗi-băm` cho `AUTH_USERS`
 - `npm run build && npm run lint && npx tsc --noEmit` phải sạch trước khi báo xong một bước.
 
 ## Cách làm việc

@@ -8,6 +8,8 @@ import { readServerQuery } from "@/lib/data/databuckets/server-queries";
 import { createReportHandler } from "@/lib/data/report-api";
 import { readServerGames } from "@/lib/data/server-games";
 import type { DataSource, GameInfo } from "@/lib/data/types";
+import { requestViewer } from "@/server/auth/handlers";
+import { clientKey, createRateLimiter } from "@/server/http/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,16 @@ function sharedSource(config: { mcpUrl: string; mcpToken: string }, games: reado
   return shared.source;
 }
 
+/** Report requests one viewer may make: a page load asks once or twice, and each miss runs Databuckets queries. */
+const limiter = createRateLimiter({ limit: 60, windowMs: 5 * 60 * 1000 });
+
 const handler = createReportHandler({
+  authorize: (request) => {
+    const viewer = requestViewer(request);
+    // Signed in: counted per account. Sign-in off: per client address (one shared count when the address is unknown).
+    return viewer && { games: viewer.games, limitKey: viewer.email ?? `ip:${clientKey(request.headers)}` };
+  },
+  allow: (limitKey) => limiter.take(limitKey),
   readEnv: () => ({ mcpUrl: process.env.DATABUCKETS_MCP_URL, mcpToken: process.env.DATABUCKETS_MCP_TOKEN }),
   loadGames: readServerGames,
   createSource: sharedSource,

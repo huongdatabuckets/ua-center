@@ -16,10 +16,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:perf": "PERF_BUDGET=1 vitest run src/lib/metrics/aggregate.test.ts tests/fixtures/synthetic.test.ts",
     "test:coverage": "VITEST_COVERAGE=1 vitest run --coverage",
     "e2e": "playwright test",
     "compare": "node scripts/compare-page.mjs",
-    "e2e:perf": "E2E_PROD=1 playwright test e2e/perf.spec.ts"
+    "e2e:perf": "E2E_PROD=1 playwright test e2e/perf.spec.ts",
+    "auth:hash": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/hash-password.mts"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^1.24.0",
