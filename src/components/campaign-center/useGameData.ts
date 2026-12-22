@@ -17,8 +17,8 @@ export const loadErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof DataLoadError ? error.message : fallback;
 
 export function useGameData(gameId: string): GameDataState {
-  const { source } = useDataSource();
-  const [loaded, setLoaded] = useState<{ source: DataSource; gameId: string; state: GameDataState } | null>(null);
+  const { source, version } = useDataSource();
+  const [loaded, setLoaded] = useState<{ source: DataSource; version: number; gameId: string; state: GameDataState } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,12 +27,14 @@ export function useGameData(gameId: string): GameDataState {
       .then((rows): GameDataState => ({ status: "ready", rows, extent: dataExtent(rows) }))
       .catch((error: unknown): GameDataState => ({ status: "error", message: loadErrorMessage(error, "Could not read the data") }))
       .then((state) => {
-        if (!cancelled) setLoaded({ source, gameId, state });
+        if (!cancelled) setLoaded({ source, version, gameId, state });
       });
     return () => {
       cancelled = true;
     };
-  }, [gameId, source]);
+    // `version` changes on Refresh: the game is loaded again, and an earlier failure does not stick.
+  }, [gameId, source, version]);
 
-  return loaded && loaded.source === source && loaded.gameId === gameId ? loaded.state : { status: "loading" };
+  const isCurrent = loaded && loaded.source === source && loaded.version === version && loaded.gameId === gameId;
+  return isCurrent ? loaded.state : { status: "loading" };
 }

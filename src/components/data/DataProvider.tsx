@@ -1,7 +1,7 @@
 "use client";
 
 // Browser-side DataSource: live numbers through /api/report when the server has Databuckets MCP
-// configured, otherwise CSV snapshots under /data (copied by scripts/copy-data.mjs); plus CSVs the user loads with
+// configured, otherwise CSV snapshots under /data (read from data/ by a route that checks the viewer's games); plus CSVs the user loads with
 // "Load CSV" for this session. Pages read data only through useDataSource().
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { TOKEN_REQUIRED_STATUS, tokenPath } from "@/lib/auth/next-path";
@@ -21,8 +21,10 @@ export async function fetchDataFile(path: string): Promise<string> {
 
 interface DataContextValue {
   readonly source: DataSource;
-  /** Changes whenever the source changes, so views can reload. */
+  /** Changes whenever the source changes or is refreshed, so views can reload. */
   readonly version: number;
+  /** Refresh: drops what the source kept from earlier loads and makes every view load again. */
+  readonly refresh: () => void;
   /** Parses a local CSV and serves it for the game; throws DataLoadError with a readable message. */
   readonly uploadCsv: (gameId: string, file: File) => Promise<number>;
 }
@@ -51,7 +53,13 @@ export function DataProvider({ children, live = false }: { children: ReactNode; 
     return rows.length;
   }, []);
 
-  const value = useMemo(() => ({ ...state, uploadCsv }), [state, uploadCsv]);
+  const { source } = state;
+  const refresh = useCallback(() => {
+    source.invalidate?.();
+    setState((current) => ({ ...current, version: current.version + 1 }));
+  }, [source]);
+
+  const value = useMemo(() => ({ ...state, uploadCsv, refresh }), [state, uploadCsv, refresh]);
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 

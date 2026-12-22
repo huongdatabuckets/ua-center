@@ -1,4 +1,5 @@
-// Phase 1 DataSource: CSV snapshots exported from Databuckets, served from public/data/ by scripts/copy-data.mjs.
+// Phase 1 DataSource: CSV snapshots exported from Databuckets, read from data/ and served at /data/<file> by a
+// route that checks the viewer's games (data-file-api.ts).
 import Papa from "papaparse";
 import { parseGamesJson } from "../../../scripts/games-schema.mjs";
 import { applyLoadParams, assertUniqueLeafKeys, validateLoadParams } from "./apply-load-params";
@@ -63,6 +64,12 @@ export class CsvSnapshotSource implements DataSource {
         throw error;
       });
     return this.games;
+  }
+
+  /** Refresh: the game list and the CSV files are read again on the next load. */
+  invalidate(): void {
+    this.games = null;
+    this.rowsByGame.clear();
   }
 
   async load(gameId: string, params: LoadParams): Promise<readonly LeafRow[]> {

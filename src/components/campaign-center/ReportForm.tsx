@@ -4,7 +4,7 @@
 import { QuestionCircleOutlined } from "@ant-design/icons";
 import { Button, Checkbox, DatePicker, Form, InputNumber, Select, Space, Tooltip } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TEMPLATES } from "@/config/templates";
 import { defaultDateRange, type DataExtent } from "@/lib/data/data-extent";
 import type { Yyyymmdd } from "@/lib/data/types";
@@ -46,12 +46,15 @@ interface Props {
   readonly extent: DataExtent | null;
   readonly running: boolean;
   readonly onRun: (query: ReportQuery) => void;
+  /** Receives the query the form would run right now (null while the form is not valid), for Refresh. */
+  readonly onDraft?: (query: ReportQuery | null) => void;
 }
 
-export function ReportForm({ query, extent, running, onRun }: Props) {
+export function ReportForm({ query, extent, running, onRun, onDraft }: Props) {
   const [draft, setDraft] = useState<ReportDraft>(() => draftFromQuery(query, extent && defaultDateRange(extent)));
   const update = (patch: Partial<ReportDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const runnable = queryFromDraft(draft);
+  useEffect(() => onDraft?.(runnable));
   const outsideData = (day: Dayjs) => !extent || fromDayjs(day) < extent.first || fromDayjs(day) > extent.last;
 
   return (

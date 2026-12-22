@@ -3,6 +3,8 @@
 // Campaign Intel tab: form, toolbar and the report table.
 import { Alert, Card } from "antd";
 import Link from "next/link";
+import { useCallback, useRef } from "react";
+import type { ReportQuery } from "@/lib/url-state/codec";
 import { ReportForm } from "./ReportForm";
 import { ReportPanel } from "./ReportPanel";
 import { useGameData } from "./useGameData";
@@ -12,6 +14,13 @@ export function CampaignIntel({ gameId }: { gameId: string }) {
   const gameData = useGameData(gameId);
   const state = useReportState(gameId, gameData);
   const extent = gameData.status === "ready" ? gameData.extent : null;
+  // What the form would run right now. Refresh uses it, so a changed Store fee or filter is not silently ignored.
+  const draft = useRef<ReportQuery | null>(null);
+  const onDraft = useCallback((query: ReportQuery | null) => {
+    draft.current = query;
+  }, []);
+  const { refresh } = state;
+  const onRefresh = useCallback(() => refresh(draft.current ?? undefined), [refresh]);
 
   return (
     <Card style={{ borderStartStartRadius: 0 }} data-testid="tab-campaign-intel">
@@ -44,8 +53,9 @@ export function CampaignIntel({ gameId }: { gameId: string }) {
         extent={extent}
         running={state.result.status === "loading"}
         onRun={state.run}
+        onDraft={onDraft}
       />
-      {state.query && <ReportPanel gameId={gameId} state={state} query={state.query} />}
+      {state.query && <ReportPanel gameId={gameId} state={state} query={state.query} onRefresh={onRefresh} />}
     </Card>
   );
 }

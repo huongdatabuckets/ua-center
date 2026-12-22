@@ -1,5 +1,4 @@
-// Validation for data/games.json, shared by scripts/copy-data.mjs (Node), the browser CSV source and the
-// /api/report route. No Node-only imports here so it can be bundled for the browser.
+// Validation for data/games.json, shared by the browser CSV source and the server routes (/data, /api/report). No Node-only imports here so it can be bundled for the browser.
 const SAFE_FILE_NAME = /^[A-Za-z0-9._-]+\.csv$/;
 
 /**

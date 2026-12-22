@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { leaf } from "../../../tests/fixtures/leaf.ts";
-import { ApiSource, WINDOW_DAYS, reportUrl, type FetchJson } from "./api-source";
+import { ApiSource, WINDOW_DAYS, WINDOW_TTL_MS, reportUrl, type FetchJson } from "./api-source";
 import { ALL_DATES } from "./uploaded-source";
 import type { LeafRow } from "./types";
 
@@ -66,6 +66,46 @@ describe("ApiSource", () => {
   ] as const)("HTTP %i becomes %s with the server's message", async (status, code, error) => {
     const { source } = setup({ status, body: { success: false, data: null, error } });
     await expect(source.load("slicemaster", ALL_DATES)).rejects.toMatchObject({ code, message: error });
+  });
+
+  test("Refresh (invalidate) asks the server again and shows what it now says", async () => {
+    const reply = (rows: readonly LeafRow[]) => ({ status: 200, body: { success: true, data: rows, error: null } });
+    const fetchJson = vi.fn<FetchJson>().mockResolvedValueOnce(reply(ROWS)).mockResolvedValueOnce(reply([ROWS[0]!]));
+    const source = new ApiSource({ listGames: async () => [], fetchJson, today: () => TODAY });
+
+    expect(await source.load("slicemaster", ALL_DATES)).toHaveLength(3);
+    source.invalidate();
+
+    expect(await source.load("slicemaster", ALL_DATES)).toEqual([ROWS[0]]);
+    expect(fetchJson).toHaveBeenCalledTimes(2);
+  });
+
+  test("a loaded window is reused for ten minutes, then loaded again; a new UTC day loads its own window", async () => {
+    const clock = { now: 0, today: TODAY };
+    const fetchJson = vi.fn<FetchJson>(async () => ({ status: 200, body: { success: true, data: ROWS, error: null } }));
+    const source = new ApiSource({ listGames: async () => [], fetchJson, today: () => clock.today, now: () => clock.now });
+
+    await source.load("slicemaster", ALL_DATES);
+    clock.now = WINDOW_TTL_MS - 1;
+    await source.load("slicemaster", ALL_DATES);
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+
+    clock.now = WINDOW_TTL_MS;
+    await source.load("slicemaster", ALL_DATES);
+    expect(fetchJson).toHaveBeenCalledTimes(2);
+
+    clock.today = TODAY + 1;
+    await source.load("slicemaster", ALL_DATES);
+    expect(fetchJson).toHaveBeenCalledTimes(3);
+    expect(requested(fetchJson, 2).get("to")).toBe(String(TODAY + 1));
+  });
+
+  test("loads in flight at the same time share one request", async () => {
+    const { fetchJson, source } = setup();
+
+    await Promise.all([source.load("slicemaster", ALL_DATES), source.load("slicemaster", { from: 20261210, to: 20261218 })]);
+
+    expect(fetchJson).toHaveBeenCalledTimes(1);
   });
 
   test("a failed window load is retried on the next request", async () => {

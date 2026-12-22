@@ -10,6 +10,7 @@ import type {
   GridApi,
   GridReadyEvent,
   IRowNode,
+  ModelUpdatedEvent,
   PostSortRowsParams,
   RowStyle,
   RowClassParams,
@@ -30,6 +31,7 @@ import type { SortItem } from "@/lib/url-state/codec";
 import { ensureAgGridSetup } from "./ag-setup";
 import { AGG_FUNCS, MAIN_MENU_ITEMS, buildColumnDefs, groupColumnSort, isTotalRow } from "./column-defs";
 import { csvSafe, exportGroupLabel, skipInExport, type ExportNode } from "./export";
+import { filteredTotal, sameTotal, type FilteredNode } from "./filtered-total";
 import { ACC, groupAgg, type GroupAgg } from "./grid-model";
 import type { ReportGridContext } from "./MetricCell";
 import { GroupCell } from "./GroupCell";
@@ -77,6 +79,30 @@ function keepNewestDateFirst({ nodes }: PostSortRowsParams<LeafRow>): void {
 
 const getRowId = ({ data }: GetRowIdParams<LeafRow>) => leafKey(data);
 const getRowStyle = ({ node }: RowClassParams<LeafRow>) => (isTotalRow(node) ? TOTAL_ROW_STYLE : undefined);
+
+/** The parts of AG Grid's row node that writing the Total needs. */
+interface AggNode {
+  aggData?: unknown;
+  readonly sibling?: AggNode;
+}
+
+/** The node above the top-level rows; the Total row shows its numbers. */
+function rootNodeOf(grid: GridApi<LeafRow>): AggNode | null {
+  let root: IRowNode<LeafRow> | null = null;
+  grid.forEachNode((node) => {
+    if (!root && node.level === 0) root = node.parent;
+  });
+  return root as AggNode | null;
+}
+
+/** The Total row as pinned to the bottom of the table: AG Grid keeps it as a node of its own. */
+function pinnedTotalOf(grid: GridApi<LeafRow>): AggNode | null {
+  for (let index = 0; index < grid.getPinnedBottomRowCount(); index += 1) {
+    const node = grid.getPinnedBottomRow(index);
+    if (node?.footer) return node as unknown as AggNode;
+  }
+  return null;
+}
 
 /** What the page outside the grid may ask of it. */
 export interface ReportGridHandle {
@@ -165,6 +191,27 @@ export default function ReportGrid(props: ReportGridProps) {
     [ctx, metrics],
   );
 
+  /**
+   * After every filter, sort or data change. AG Grid sums the Total before it applies column filters to the group
+   * rows and reads the Total's cells straight from that sum, so while a column filter is on the sum is replaced by
+   * the Total of the rows the filter kept. Without a filter AG Grid's own sum (worked out again on each change of
+   * the filter or the data) stands.
+   */
+  const onModelUpdated = useCallback(
+    ({ api: grid }: ModelUpdatedEvent<LeafRow>) => {
+      if (!grid.isAnyFilterPresent()) return;
+      const root = rootNodeOf(grid);
+      if (!root) return;
+      const next = filteredTotal((visit) => grid.forEachNodeAfterFilter((node) => visit(node as FilteredNode)), ctx, metrics);
+      if (sameTotal(root.aggData as GroupAgg | undefined, next)) return;
+      // Three nodes hold the Total: the root, its footer, and the copy of the footer pinned to the bottom.
+      const holders = [root, root.sibling, pinnedTotalOf(grid)].filter((node) => node != null);
+      for (const node of holders) node.aggData = next;
+      grid.refreshCells({ rowNodes: holders as unknown as IRowNode<LeafRow>[], force: true });
+    },
+    [ctx, metrics],
+  );
+
   const events = useViewSync({ metricIds, templateIds, columns, groups, sort, onColumnsChange, onGroupsChange, onSortChange });
 
   return (
@@ -192,6 +239,7 @@ export default function ReportGrid(props: ReportGridProps) {
         loading={loading}
         context={context}
         onGridReady={({ api: ready }: GridReadyEvent<LeafRow>) => setApi(ready)}
+        onModelUpdated={onModelUpdated}
         onSortChanged={events.onSortChanged}
         onColumnRowGroupChanged={events.onColumnRowGroupChanged}
         onColumnVisible={events.onColumnVisible}

@@ -1,4 +1,5 @@
 // The Campaign Intel table on synthetic data uploaded through Load CSV.
+import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { groupCells, groupRows, openWithUploadedCsv } from "./helpers";
 
@@ -171,4 +172,33 @@ test("dragging Date to the top of Row Groups groups by date first (reference 02)
   await page.getByRole("tab", { name: "Columns" }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${SHOTS}/02-group-by-date.png` });
+});
+
+test("a column filter on Cost keeps the Total equal to the rows left on screen, also in the CSV", async ({ page }) => {
+  await runReport(page);
+  const costs = await columnValues(groupRows(page, 0), "spend");
+  const between = Math.round((costs[0]! + costs[1]!) / 2);
+
+  await page.getByRole("tab", { name: "Filters" }).click();
+  const panel = page.getByRole("tabpanel", { name: "Filters" });
+  await panel.getByRole("button", { name: "Cost", exact: true }).click();
+  await panel.getByRole("combobox", { name: "Cost Filtering Operator" }).click();
+  await page.getByRole("option", { name: "Greater than", exact: true }).click();
+  // Once a value is typed AG Grid adds a second condition with an input of the same name.
+  const value = panel.getByRole("spinbutton", { name: "Cost Filter Value" }).first();
+  await value.fill(String(between));
+
+  await expect(groupRows(page, 0)).toHaveCount(1);
+  await expect.poll(() => numberIn(totalRow(page), "spend")).toBeCloseTo(costs[0]!, 0);
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  const lines = (await readFile((await download.path())!, "utf8")).trim().split("\n");
+  const cost = (line: string) => Number(line.split(",")[1]!.replaceAll('"', ""));
+  expect(lines).toHaveLength(3);
+  expect(cost(lines.at(-1)!)).toBeCloseTo(cost(lines[1]!), 6);
+
+  // Clearing the filter brings the whole Total back.
+  await value.fill("");
+  await expect(groupRows(page, 0)).toHaveCount(2);
+  await expect.poll(() => numberIn(totalRow(page), "spend")).toBeCloseTo(costs[0]! + costs[1]!, 0);
 });

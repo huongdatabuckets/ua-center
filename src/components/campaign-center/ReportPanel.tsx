@@ -43,10 +43,11 @@ interface Props {
   readonly gameId: string;
   readonly state: ReportState;
   readonly query: ReportQuery;
+  readonly onRefresh: () => void;
 }
 
-export function ReportPanel({ gameId, state, query }: Props) {
-  const { result, view, setView, refresh } = state;
+export function ReportPanel({ gameId, state, query, onRefresh }: Props) {
+  const { result, view, setView } = state;
   const report = useLastReport(result);
   const templateIds = useMemo(() => templateIdsOf(query), [query]);
   const [grid, setGrid] = useState<ReportGridHandle | null>(null);
@@ -57,7 +58,12 @@ export function ReportPanel({ gameId, state, query }: Props) {
   const onGroupsChange = useCallback((groups: GroupDimension[]) => setView({ ...view, groups }), [view, setView]);
   const onColumnsChange = useCallback((columns: string[] | null) => setView({ ...view, columns }), [view, setView]);
   const onSortChange = useCallback((sort: SortItem[]) => setView({ ...view, sort }), [view, setView]);
-  const onExport = useCallback(() => grid?.exportCsv(exportFileName(gameId, query.from, query.to)), [grid, gameId, query]);
+  // While a report loads, the table still shows the previous one: exporting then would put the old numbers in a
+  // file named after the new dates. Export only what belongs to the query on screen.
+  const canExport = grid !== null && result.status === "ready";
+  const onExport = useCallback(() => {
+    if (canExport) grid.exportCsv(exportFileName(gameId, query.from, query.to));
+  }, [canExport, grid, gameId, query]);
 
   const body = (() => {
     if (result.status === "error") return <Alert type="error" showIcon message="The report could not run" description={result.message} />;
@@ -94,10 +100,10 @@ export function ReportPanel({ gameId, state, query }: Props) {
       <ReportToolbar
         view={view}
         refreshing={result.status === "loading"}
-        canExport={grid !== null && report !== null}
+        canExport={canExport}
         isFullscreen={isFullscreen}
         onViewChange={setView}
-        onRefresh={refresh}
+        onRefresh={onRefresh}
         onExport={onExport}
         onOpenAi={() => setIsAiOpen(true)}
         onToggleFullscreen={toggleFullscreen}

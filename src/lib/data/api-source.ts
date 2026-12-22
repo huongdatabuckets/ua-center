@@ -12,6 +12,8 @@ import { shiftDays, todayUtc } from "./yyyymmdd";
 
 /** Days the page loads up front in live mode: the date picker, filters and campaign status work within them. */
 export const WINDOW_DAYS = 31;
+/** A loaded window is reused this long (the server caches for as long); after that the next load asks again. */
+export const WINDOW_TTL_MS = 10 * 60 * 1000;
 
 export type FetchJson = (url: string) => Promise<{ status: number; body: unknown }>;
 
@@ -19,6 +21,8 @@ export interface ApiSourceOptions {
   readonly listGames: () => Promise<readonly GameInfo[]>;
   readonly fetchJson: FetchJson;
   readonly today?: () => number;
+  /** Milliseconds clock for the window's age; injectable for tests. */
+  readonly now?: () => number;
 }
 
 const CODE_BY_STATUS: Readonly<Record<number, DataLoadErrorCode>> = {
@@ -48,11 +52,18 @@ function rowsOf({ status, body }: { status: number; body: unknown }): readonly L
 }
 
 export class ApiSource implements DataSource {
-  private readonly windows = new Map<string, Promise<readonly LeafRow[]>>();
+  private readonly windows = new Map<string, { readonly at: number; readonly rows: Promise<readonly LeafRow[]> }>();
   private readonly today: () => number;
+  private readonly now: () => number;
 
   constructor(private readonly options: ApiSourceOptions) {
     this.today = options.today ?? (() => todayUtc());
+    this.now = options.now ?? (() => Date.now());
+  }
+
+  /** Refresh: the next load asks the server again instead of reusing a loaded window. */
+  invalidate(): void {
+    this.windows.clear();
   }
 
   listGames(): Promise<readonly GameInfo[]> {
@@ -73,13 +84,17 @@ export class ApiSource implements DataSource {
   private windowRows(gameId: string, window: LoadParams): Promise<readonly LeafRow[]> {
     const key = `${gameId}:${window.from}:${window.to}`;
     const cached = this.windows.get(key);
-    if (cached) return cached;
-    const pending = this.request(gameId, window).catch((error: unknown) => {
-      this.windows.delete(key);
-      throw error;
-    });
-    this.windows.set(key, pending);
-    return pending;
+    if (cached && this.now() - cached.at < WINDOW_TTL_MS) return cached.rows;
+    const entry = {
+      at: this.now(),
+      rows: this.request(gameId, window).catch((error: unknown) => {
+        // Only this attempt is dropped: a newer one may already have replaced it.
+        if (this.windows.get(key) === entry) this.windows.delete(key);
+        throw error;
+      }),
+    };
+    this.windows.set(key, entry);
+    return entry.rows;
   }
 
   private async request(gameId: string, params: LoadParams): Promise<readonly LeafRow[]> {

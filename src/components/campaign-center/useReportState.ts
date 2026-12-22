@@ -20,7 +20,7 @@ interface LoadedRange {
   readonly gameId: string;
   readonly source: DataSource;
   readonly queryKey: string;
-  readonly refresh: number;
+  readonly version: number;
   readonly rows?: readonly LeafRow[];
   readonly error?: string;
 }
@@ -34,11 +34,15 @@ export interface ReportState {
   readonly result: ReportResult;
   readonly run: (query: ReportQuery) => void;
   readonly setView: (view: ReportView) => void;
-  readonly refresh: () => void;
+  /**
+   * Refresh: loads the data again. Given the form's current draft, the report also switches to it, so what is
+   * typed in the form and what the table shows never disagree after a Refresh.
+   */
+  readonly refresh: (draft?: ReportQuery | null) => void;
 }
 
-function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: string | null, refresh: number) {
-  const { source } = useDataSource();
+function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: string | null) {
+  const { source, version } = useDataSource();
   const [loaded, setLoaded] = useState<LoadedRange | null>(null);
 
   useEffect(() => {
@@ -47,8 +51,8 @@ function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: strin
     source
       .load(gameId, toLoadParams(query, query.dimensionFilters))
       .then(
-        (rows) => ({ gameId, source, queryKey, refresh, rows }),
-        (error: unknown) => ({ gameId, source, queryKey, refresh, error: loadErrorMessage(error, "Could not run the report") }),
+        (rows) => ({ gameId, source, queryKey, version, rows }),
+        (error: unknown) => ({ gameId, source, queryKey, version, error: loadErrorMessage(error, "Could not run the report") }),
       )
       .then((result) => {
         if (!cancelled) setLoaded(result);
@@ -56,9 +60,9 @@ function useRangeRows(gameId: string, query: ReportQuery | null, queryKey: strin
     return () => {
       cancelled = true;
     };
-  }, [gameId, source, query, queryKey, refresh]);
+  }, [gameId, source, query, queryKey, version]);
 
-  const isCurrent = loaded && loaded.gameId === gameId && loaded.source === source && loaded.queryKey === queryKey && loaded.refresh === refresh;
+  const isCurrent = loaded && loaded.gameId === gameId && loaded.source === source && loaded.queryKey === queryKey && loaded.version === version;
   return isCurrent ? loaded : null;
 }
 
@@ -70,8 +74,8 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
   const queryKey = decoded.query ? JSON.stringify(decoded.query) : null;
   // Re-created only when the query text changes, so toolbar changes do not reload the rows.
   const query = useMemo(() => (queryKey ? (JSON.parse(queryKey) as ReportQuery) : null), [queryKey]);
-  const [refreshCount, setRefreshCount] = useState(0);
-  const loaded = useRangeRows(gameId, query, queryKey, refreshCount);
+  const { refresh: reload } = useDataSource();
+  const loaded = useRangeRows(gameId, query, queryKey);
   const { view } = decoded;
   const topLevel = view.groups[0];
   const storeFeePct = query?.storeFeePct ?? 0;
@@ -100,18 +104,31 @@ export function useReportState(gameId: string, gameData: GameDataState): ReportS
     return { status: "ready", report };
   }, [query, gameData, loaded, view.status, topLevel, ctx]);
 
-  const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
+  /** Puts the query in the URL; false when it already is the one on screen (even with parameters in another order). */
+  const show = useCallback(
+    (next: ReportQuery): boolean => {
+      const params = encodeReportState(next, view, new URLSearchParams(search)).toString();
+      const sameQuery = params === search || JSON.stringify(decodeReportState(new URLSearchParams(params)).query) === queryKey;
+      if (!sameQuery) router.push(`${pathname}?${params}`, { scroll: false });
+      return !sameQuery;
+    },
+    [view, search, queryKey, pathname, router],
+  );
 
+  const refresh = useCallback(
+    (draft?: ReportQuery | null) => {
+      reload();
+      if (draft) show(draft);
+    },
+    [reload, show],
+  );
+
+  // Same query: nothing would reload, so load the data again, as Cost Center does.
   const run = useCallback(
     (next: ReportQuery) => {
-      const params = encodeReportState(next, view, new URLSearchParams(search)).toString();
-      // Same query (even when a hand-written link orders its parameters differently): nothing would reload, so run
-      // the same query again, as Cost Center does.
-      const sameQuery = params === search || JSON.stringify(decodeReportState(new URLSearchParams(params)).query) === queryKey;
-      if (sameQuery) refresh();
-      else router.push(`${pathname}?${params}`, { scroll: false });
+      if (!show(next)) reload();
     },
-    [view, search, queryKey, pathname, router, refresh],
+    [show, reload],
   );
 
   const setView = useCallback(

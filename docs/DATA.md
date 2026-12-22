@@ -62,7 +62,8 @@ Token (mỗi người một token, `src/server/auth/mcp-token*.ts`):
 
 ### Cache (bắt buộc)
 - `CachedSource` bọc ngoài nguồn MCP: cùng game + khoảng ngày + bộ lọc trong 10 phút trả lại một kết quả; request trùng đang chạy dùng chung một lần gọi; lỗi không cache; giữ tối đa 50 mục, bỏ mục cũ nhất.
-- Trình duyệt tải sẵn 31 ngày một lần rồi cắt tại chỗ, nên Run Report, mở nhóm, đổi Row Groups không gọi lại Databuckets.
+- Trình duyệt tải sẵn 31 ngày rồi cắt tại chỗ, nên Run Report, mở nhóm, đổi Row Groups không gọi lại Databuckets. Cửa sổ đã tải dùng lại tối đa 10 phút; sang ngày UTC mới thì tải cửa sổ mới.
+- **Refresh** (và Run Report với đúng truy vấn đang hiện) bỏ cửa sổ đã tải ở trình duyệt và hỏi lại server cho cả dữ liệu game lẫn báo cáo; lỗi của lần tải trước không giữ lại. Server vẫn trả kết quả đã cache nếu chưa quá 10 phút, nên số mới từ Databuckets xuất hiện chậm nhất sau 10 phút.
 - Mỗi token có nguồn và cache riêng (khoá là sha256 của token, giữ tối đa 50 token, bỏ token lâu không dùng nhất): không ai nhận số mà token của mình không lấy. Người dùng chung một token thì dùng chung cache.
 - Cache hiện nằm trong bộ nhớ của một tiến trình server: khởi động lại là mất. Cần cache dùng chung giữa nhiều máy chủ hay giữ lâu hơn (vd ngày cũ hầu như không đổi) thì quyết định khi deploy.
 

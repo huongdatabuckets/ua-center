@@ -90,3 +90,16 @@ test("the AI button opens the AI Chat panel with a locked input", async ({ page 
   await expect(drawer).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--ua-side-panel-width"))).toBe("");
 });
+
+test("Refresh runs what the form shows: a changed Store fee is not ignored", async ({ page }) => {
+  await runReport(page);
+  await expect(page).not.toHaveURL(/storeFee=50/);
+
+  await page.getByLabel("Store fee %").fill("50");
+  await toolbar(page).getByRole("button", { name: "Refresh" }).click();
+
+  await expect(page).toHaveURL(/storeFee=50/);
+  await expect(page.getByLabel("Store fee %")).toHaveValue("50");
+  await expect(groupCells(page, 0).first()).toBeVisible();
+  await expect(toolbar(page).getByRole("button", { name: "Export CSV" })).toBeEnabled();
+});

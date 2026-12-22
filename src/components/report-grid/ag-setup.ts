@@ -9,6 +9,7 @@ import {
   NumberFilterModule,
   PaginationModule,
   PinnedRowModule,
+  RenderApiModule,
   RowApiModule,
   RowStyleModule,
   ScrollApiModule,
@@ -46,6 +47,8 @@ const MODULES: Module[] = [
   ColumnApiModule,
   RowApiModule,
   ScrollApiModule,
+  // refreshCells: the Total row is redrawn when a column filter changes it.
+  RenderApiModule,
   CsvExportModule,
 ];
 

@@ -47,7 +47,7 @@ Trạng thái form + view + nhóm + cột hiện + sắp xếp lưu trên URL (q
 
 #### Thanh công cụ (ảnh `02`, `13`)
 - Trái: `Campaign:` Segmented [All | Running | Not running | Unknown] (luật suy trạng thái ở `DATA.md`).
-- Phải: `View:` Segmented [Default | Country] (SKAN ẩn tới khi có iOS); nút `✦ AI` (Phase 1: mở Drawer phải "AI Chat" với ô nhập bị khoá + dòng "Sắp có"); Export CSV (tooltip "Export CSV"); Refresh (chạy lại với form hiện tại); Full screen / Zoom out.
+- Phải: `View:` Segmented [Default | Country] (SKAN ẩn tới khi có iOS); nút `✦ AI` (Phase 1: mở Drawer phải "AI Chat" với ô nhập bị khoá + dòng "Sắp có"); Export CSV (tooltip "Export CSV"); Refresh (tải lại dữ liệu và chạy với form hiện tại: nếu form đang hợp lệ và khác báo cáo trên màn hình thì báo cáo đổi theo form); Full screen / Zoom out.
 - View Default = nhóm Ad Network › Campaign › Country › Date. View Country = Country › Ad Network › Campaign › Date. Người dùng đổi nhóm tự do trong side bar Columns → Row Groups (kéo thả, × để bỏ cấp, thêm cấp bằng kéo cột chiều vào); khi đó segmented View không chọn mục nào.
 
 #### Bảng (phần quan trọng nhất)
@@ -63,7 +63,7 @@ Theo đúng số đo trong `COSTCENTER-UI.md`:
 - Tô màu: data bar / heatmap theo bảng hue, so với các dòng cùng cấp cùng cha; dòng Total không tô. Chữ trắng khi ô đậm.
 - Định dạng số đúng như `COSTCENTER-UI.md` (tiền ≥ 1,000 không lẻ, dưới 1,000 tối đa 3 lẻ…).
 - Ô trống khi không có số (không hiện 0 cho tỉ lệ chia 0, không hiện N/A).
-- Dòng **Total** ghim dưới.
+- Dòng **Total** ghim dưới. Khi lọc số trong một cột (phễu ở header hoặc tab Filters), Total = tổng các dòng cấp trên cùng còn lại sau lọc (cộng dòng lá, mỗi lá một lần, rồi mới chia), trên màn hình và trong CSV. Bộ lọc cột này không lưu vào URL.
 - Phân trang theo dòng cấp cao nhất: 50 / trang, chọn 10 / 20 / 30 / 50 / 100.
 - Dòng cao 41px, header 48px, font bảng IBM Plex Sans 14px (tải bằng `next/font/google`).
 - Sáng / tối: dùng `theme.darkAlgorithm` của antd và chế độ tối của AG Grid, đối chiếu ảnh `17`.
@@ -76,13 +76,15 @@ Theo đúng số đo trong `COSTCENTER-UI.md`:
 Khung bảng phủ toàn cửa sổ (position fixed, z-index trên sider), gồm thanh công cụ + bảng + phân trang. Icon đổi thành compress ("Zoom out"); Esc hoặc bấm lại để thoát. Giữ nguyên trạng thái mở nhóm, cuộn, sắp xếp.
 
 #### Export CSV
+Nút Export chỉ bật khi báo cáo trên màn hình đã tải xong cho đúng truy vấn hiện tại (trong lúc tải, bảng còn hiện số của báo cáo trước nên không cho xuất).
+
 Xuất đúng những gì đang thấy: các cột đang hiện, theo thứ tự hiện, dòng đã lọc và sắp xếp, dữ liệu theo cấp đang mở (giống AG Grid `exportDataAsCsv` với `processRowGroupCallback`), số thô chưa định dạng, có dòng Total. Tên file `<game>_campaign_<from>_<to>.csv`.
 
 ### Không làm ở Phase 1
 Ad Group Intel, Activity Logs, AI Chat thật, sửa Bid, cột Budget / Benchmark / Predict, SKAN, cảnh báo, nối Databuckets live, đăng nhập, các trang khác trong menu.
 
 ## Thứ tự build
-1. Khởi tạo Next.js + TS strict + antd + AG Grid Enterprise + Vitest + Playwright + ESLint. Font IBM Plex Sans. Chép `data/*.csv` mẫu sang `public/data/` qua `data/games.json`.
+1. Khởi tạo Next.js + TS strict + antd + AG Grid Enterprise + Vitest + Playwright + ESLint. Font IBM Plex Sans. CSV mẫu trong `data/`, khai báo ở `data/games.json`, trả qua route `/data/<file>` có kiểm quyền theo game (không chép vào `public/`).
 2. **Data layer** `src/lib/data/`: interface `DataSource { listGames(); load(game, { from, to, network?, campaign?, country? }) → LeafRow[] }`, `CsvSnapshotSource` (đọc CSV, chuẩn hoá kiểu số, kiểm cột bắt buộc, báo lỗi rõ khi thiếu cột). Hàm chuẩn hoá dòng (`toLeafRow`) viết một lần, dùng chung cho CSV và API sau này. Tạo sẵn khung `DatabucketsSource` + API route `src/app/api/report/route.ts` theo luồng ở `DATA.md` mục Phase 2, chưa bật (trả 501 khi chưa có `DATABUCKETS_MCP_URL` và token); trình duyệt chỉ gọi `/api/report`, không gọi thẳng Databuckets.
 3. **Metrics** `src/lib/metrics/`: registry chỉ số (id = `field` Cost Center, tên, tiền tố header, công thức trên tổng, mốc Dn, định dạng, kiểu tô, hue, help, `available`), hàm gộp nhóm nhiều cấp, độ chín cohort, store fee, trạng thái campaign. Hàm thuần, test trước (xem Kiểm số).
 4. **Khung app**: sider, header, footer, trang All Apps, route game, sáng / tối.

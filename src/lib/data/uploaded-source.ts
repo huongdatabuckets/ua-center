@@ -18,6 +18,8 @@ export function withUploadedRows(base: DataSource, gameId: string, rows: readonl
   const uploaded = [...rows];
   return {
     listGames: () => base.listGames(),
+    // The uploaded rows stay (they exist only in this tab); the games behind them are read again.
+    invalidate: () => base.invalidate?.(),
     async load(id, params) {
       if (id !== gameId) return base.load(id, params);
       const checked = validateLoadParams({ ...params });

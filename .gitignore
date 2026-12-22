@@ -43,7 +43,7 @@ next-env.d.ts
 # env example is safe to commit (names only, no values)
 !.env.example
 
-# data copied from data/ at predev/prebuild
+# never put data under public/: /data/<file> is a route that checks the viewer's games
 /public/data/
 
 # playwright / visual compare output

@@ -34,6 +34,8 @@ export interface LoadParams {
 export interface DataSource {
   listGames(): Promise<readonly GameInfo[]>;
   load(gameId: string, params: LoadParams): Promise<readonly LeafRow[]>;
+  /** Forgets what earlier loads kept, so the next load asks where the data comes from again (Refresh). */
+  invalidate?(): void;
 }
 
 export type DataLoadErrorCode =

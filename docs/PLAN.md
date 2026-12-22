@@ -14,7 +14,7 @@ Xong bước nào: `npm test && npm run build && npm run lint && npx tsc --noEmi
 ## Bước 1. Khởi tạo + spike AG Grid
 - Next 16 + React 19, TS strict, antd 5.29 (+ `@ant-design/v5-patch-for-react-19`), `@ant-design/nextjs-registry`, `ag-grid-react` + `ag-grid-enterprise` v37, echarts + `echarts-for-react`, papaparse, dayjs, Vitest, Playwright, ESLint.
 - Font IBM Plex Sans (`next/font/google`).
-- `scripts/copy-data.mjs` (predev / prebuild): đọc `data/games.json`, chép CSV sang `public/data/`; thiếu file thì cảnh báo rõ, không làm hỏng build khi chưa có CSV.
+- (Đã bỏ 22/12/2026) `scripts/copy-data.mjs` từng chép CSV sang `public/data/`. Nay `/data/<file>` là route đọc `data/` trên server, kiểm đăng nhập và quyền theo game.
 - `tests/fixtures/`: CSV mẫu tự tạo, **chỉ dùng trong test**; bộ sinh 20.000 dòng.
 - Spike `src/app/_spike/grid` (xoá cuối bước 6): nhóm 4 cấp với `leafGroup` không mở được, `getGroupRowAgg`, `groupAggFiltering`, `postSortRows` giữ ngày mới nhất trên cùng, Total ghim dưới, export theo cấp đang mở.
 
@@ -55,7 +55,7 @@ Test viết trước:
 - Định dạng biến thật: `Install Range` = DoubleNumbers `number_values` [from, to]; `Install Time` / `Cohort Time` = TimeRange `time_range.absolute` ISO nửa đêm UTC; Network / Campaign / Country = MultipleStrings `string_values` (rỗng = tất cả); `Store fee %` = SingleNumber `number_values`. Insight đang có `start_time_fx` / `end_time_fx` tự tính từ Install Range; `bindVariables` ghi giá trị tuyệt đối và để fx = null.
 - `cohort_age` trống → `null` (OPEN-QUESTIONS #17); ô số trống → 0.
 - Chưa làm cache QueryModel theo `modified_date` (chưa có người dùng thật của DatabucketsSource).
-- `parseGamesJson` chuyển sang `scripts/games-schema.mjs` (không phụ thuộc Node) để `copy-data.mjs`, CSV source và route dùng chung.
+- `parseGamesJson` chuyển sang `scripts/games-schema.mjs` (không phụ thuộc Node) để CSV source và các route dùng chung.
 - Handler tách khỏi route (`src/lib/data/report-api.ts`) để test; route chỉ nối env, `data/games.json`, client.
 
 ## Bước 3. Metrics `src/lib/metrics/` + `src/config/` (TDD)

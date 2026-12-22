@@ -135,3 +135,18 @@ describe("parseLeafTable", () => {
     expect(() => parseLeafTable(columns, [["unity"]], "t")).toThrow(`t row 1: 1 values for ${columns.length} columns`);
   });
 });
+
+describe("CsvSnapshotSource.invalidate", () => {
+  test("Refresh reads the game list and the CSV files again", async () => {
+    const { source, fetchText } = sourceWith(FILES);
+    await source.load("slicemaster", { from: 20000101, to: 20991231 });
+    const reads = fetchText.mock.calls.length;
+
+    await source.load("slicemaster", { from: 20000101, to: 20991231 });
+    expect(fetchText).toHaveBeenCalledTimes(reads);
+
+    source.invalidate();
+    await source.load("slicemaster", { from: 20000101, to: 20991231 });
+    expect(fetchText).toHaveBeenCalledTimes(reads * 2);
+  });
+});
